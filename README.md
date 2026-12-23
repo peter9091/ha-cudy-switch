@@ -6,6 +6,8 @@ Shows what is connected to each port of a Cudy switch with a web interface, with
 
 > This is an unofficial community project. It is not affiliated with or endorsed by Cudy.
 
+![Dashboard card of a 16-port switch, with example values](images/card-en.png)
+
 ## Features
 
 - Detects the model, the number of ports and whether the login needs a username. There are no per-model settings.
@@ -59,6 +61,8 @@ This integration was developed with the help of Claude (an AI by Anthropic) and 
 Zeigt für einen Cudy-Switch mit Weboberfläche, was an jedem Port hängt, mit Speed, Durchsatz und Datenmenge. Alles läuft lokal und nur lesend: Die Integration ändert nie Einstellungen am Switch.
 
 > Inoffizielles Community-Projekt, nicht mit Cudy verbunden und nicht von Cudy unterstützt.
+
+![Dashboard-Karte eines Switches mit 16 Ports, mit Beispielwerten](images/card-de.png)
 
 ## Funktionen
 
