@@ -42,14 +42,17 @@ Requires Home Assistant 2026.12 or later.
    ```yaml
    type: custom:cudy-switch-card
    device_id: <device ID of the switch>
-   heatmap: false  # optional, turns off the blue shading
+   # optional, colors as red/green/blue from 0 to 255:
+   heatmap: true                  # false turns off the shading
+   heatmap_color: [42, 120, 214]
+   frame_color: [3, 169, 244]     # uplinks and ports with several devices
    ```
 
-   The heatmap (blue shading by throughput and data volume) can also be turned off in the card editor. The numbers stay visible.
+   The values shown are the defaults. All options are also in the card editor. The heatmap shades throughput and data volume; without it the numbers stay visible.
 
 ## Uplinks and ports with several devices
 
-Ports with more than one device have a violet frame:
+Ports with more than one device have a colored frame, blue by default:
 
 - **"Uplink → Port 5":** another configured Cudy switch is on this port, connected through its port 5. The integration compares the MAC tables of all switches you have added.
 - **"6 devices":** everything else, for example an access point, an unmanaged switch or a computer with virtual machines.
@@ -118,11 +121,22 @@ Benötigt Home Assistant 2026.12 oder neuer.
 ## Einrichtung
 
 1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Cudy Switch*. IP-Adresse des Switches eintragen, danach folgt die Anmeldung.
-2. Im Dashboard *Karte hinzufügen → Cudy Switch* und den Switch auswählen. Die Heatmap (blaue Färbung nach Durchsatz und Datenmenge) lässt sich dort abschalten, in YAML mit `heatmap: false`. Die Zahlen bleiben sichtbar.
+2. Im Dashboard *Karte hinzufügen → Cudy Switch* und den Switch auswählen. In YAML:
+
+   ```yaml
+   type: custom:cudy-switch-card
+   device_id: <Geräte-ID des Switches>
+   # freiwillig, Farben als Rot/Grün/Blau von 0 bis 255:
+   heatmap: true                  # false schaltet die Färbung ab
+   heatmap_color: [42, 120, 214]
+   frame_color: [3, 169, 244]     # Uplinks und Ports mit mehreren Geräten
+   ```
+
+   Die gezeigten Werte sind die Vorgaben. Alle Optionen gibt es auch im Karteneditor. Die Heatmap färbt Durchsatz und Datenmenge ein, ohne sie bleiben die Zahlen sichtbar.
 
 ## Uplinks und Ports mit mehreren Geräten
 
-Ports mit mehr als einem Gerät haben einen violetten Rahmen:
+Ports mit mehr als einem Gerät haben einen farbigen Rahmen, ab Werk blau:
 
 - **„Uplink → Port 5“:** Hier hängt ein anderer eingerichteter Cudy-Switch, verbunden über seinen Port 5. Dafür vergleicht die Integration die MAC-Tabellen aller hinzugefügten Switche.
 - **„6 Geräte“:** alles andere, etwa ein Access Point, ein unverwalteter Switch oder ein Rechner mit virtuellen Maschinen.
