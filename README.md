@@ -63,6 +63,8 @@ For each device the first available name is used:
 
 This integration was developed with the help of Claude (an AI by Anthropic) and tested on real devices, see the table of tested models.
 
+Disclaimer: Use at your own risk, without warranty. Licensed under the MIT License, see LICENSE.
+
 ---
 
 # Deutsch
@@ -121,3 +123,5 @@ Für jedes Gerät gilt der erste vorhandene Name:
 ## Entstehung
 
 Diese Integration wurde mit Unterstützung von Claude (KI von Anthropic) entwickelt und an echten Geräten getestet, siehe Tabelle der getesteten Modelle.
+
+Haftung: Nutzung auf eigene Gefahr, ohne Gewährleistung. Es gilt die MIT-Lizenz, siehe LICENSE.
