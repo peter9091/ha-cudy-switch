@@ -1,4 +1,4 @@
-"""Cudy-Switch: Geraete je Port, Portwerte und zwei Dashboard-Karten."""
+"""Cudy-Switch: Geraete je Port, Portwerte und drei Dashboard-Karten."""
 
 import re
 from pathlib import Path
@@ -19,7 +19,7 @@ from .websocket import registrieren
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-KARTEN = ("cudy-switch-card.js", "cudy-topology-card.js")
+KARTEN = ("cudy-switch-card.js", "cudy-topology-card.js", "cudy-statistics-card.js")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

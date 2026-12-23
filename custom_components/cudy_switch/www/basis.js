@@ -1,4 +1,4 @@
-// Gemeinsame Helfer beider Karten
+// Gemeinsame Helfer der Karten
 export const NUR_MAC = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
 export const sicher = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 // Farbe der LED zu einem Speed in Mbit/s; leer ohne Link
