@@ -14,6 +14,7 @@ Shows what is connected to each port of a Cudy switch with a web interface, with
 - Device names per port, see [Device names](#device-names).
 - Dashboard card included: add the card, pick the switch, done.
 - Second card with an overview of the whole network, see [Topology card](#topology-card).
+- Third card with the history of each port, see [Statistics card](#statistics-card).
 - Shows which ports connect your switches and which ports have several devices, see [Uplinks](#uplinks-and-ports-with-several-devices).
 - Error counters and uptime via SNMP (optional).
 - English and German.
@@ -80,6 +81,24 @@ router: "02:00:00:00:00:01"   # MAC address, only if the router is not detected
 - **Access points and repeaters:** with `device_tracker` entities that have a `connected_to` attribute, as provided by FRITZ!Box Tools, devices are assigned to their access point, and repeaters connected by Wi-Fi get a dashed line. Without them, the card shows the devices behind a port as one group.
 - Devices that have been silent for a while disappear from the MAC table of the switch and therefore from the card. Unmanaged switches are invisible.
 
+## Statistics card
+
+![Statistics card with throughput and data volume of one port, with example values](images/statistics-en.png)
+
+Choose *Add card → Cudy Statistics*. The card finds all configured switches; pick a switch and a port at the top. In YAML:
+
+```yaml
+type: custom:cudy-statistics-card
+# optional:
+title: Port statistics
+```
+
+- **Turn on recording:** the history needs two sensors per port, received and sent data volume, and these are disabled by default. An administrator turns them on for all ports with one click in the card: 32 sensors for a switch with 16 ports. Home Assistant reloads the integration about 30 seconds later. The history starts at that moment.
+- **Directions** are from the point of view of the device: "Device sends" is what the port receives.
+- **Throughput** is the average over 5 minutes, so short peaks look lower. Hours and days are added once each hour is complete.
+- Behind an access point or another switch, the card shows the total of all devices on the port.
+- To stop recording, disable the sensors again under *Settings → Devices & services → Entities*.
+
 ## Device names
 
 For each device the first available name is used:
@@ -94,7 +113,7 @@ For each device the first available name is used:
 - The switch allows only one session. Reading the devices (every 30 minutes by default) ends an open session in its web interface. Link, speed and throughput are read every minute without logging in.
 - The integration uses unencrypted HTTP, so the password travels unencrypted through your local network. Some switches also offer HTTPS; the integration does not use it yet.
 - Names of switches, routers and repeaters are shown first when several devices are behind one port. "+5" means five more devices.
-- Sensors for single port values (speed, throughput, data volume, errors) exist but are disabled. Enable the ones you need, for example for automations.
+- Sensors for single port values (speed, throughput, data volume, errors) exist but are disabled. Enable the ones you need, for example for automations. The statistics card enables the data volume for all ports on request.
 
 ## How this was made
 
@@ -118,6 +137,7 @@ Zeigt für einen Cudy-Switch mit Weboberfläche, was an jedem Port hängt, mit S
 - Gerätenamen je Port, siehe [Gerätenamen](#gerätenamen).
 - Dashboard-Karte inklusive: Karte hinzufügen, Switch auswählen, fertig.
 - Zweite Karte mit einer Übersicht des ganzen Netzwerks, siehe [Topologie-Karte](#topologie-karte).
+- Dritte Karte mit dem Verlauf je Port, siehe [Statistik-Karte](#statistik-karte).
 - Zeigt, über welche Ports deine Switche verbunden sind und wo mehrere Geräte hängen, siehe [Uplinks](#uplinks-und-ports-mit-mehreren-geräten).
 - Fehlerzähler und Laufzeit per SNMP (freiwillig).
 
@@ -183,6 +203,24 @@ router: "02:00:00:00:00:01"   # MAC-Adresse, nur falls der Router nicht erkannt 
 - **Access Points und Repeater:** Mit `device_tracker`, die ein Attribut `connected_to` haben, wie bei FRITZ!Box Tools, stehen die Geräte bei ihrem Access Point, und per WLAN verbundene Repeater bekommen eine gestrichelte Linie. Ohne sie zeigt die Karte die Geräte hinter einem Port als eine Gruppe.
 - Geräte, die länger still sind, verschwinden aus der MAC-Tabelle des Switches und damit aus der Karte. Unverwaltete Switche sind nicht zu sehen.
 
+## Statistik-Karte
+
+![Statistik-Karte mit Durchsatz und Datenmenge eines Ports, mit Beispielwerten](images/statistics-de.png)
+
+*Karte hinzufügen → Cudy Statistics* auswählen. Die Karte findet alle eingerichteten Switche, oben wählst du Switch und Port. In YAML:
+
+```yaml
+type: custom:cudy-statistics-card
+# freiwillig:
+title: Port-Statistik
+```
+
+- **Aufzeichnung einschalten:** Der Verlauf braucht zwei Sensoren je Port, empfangene und gesendete Datenmenge, und die sind ab Werk aus. Ein Administrator schaltet sie in der Karte mit einem Klick für alle Ports ein, bei 16 Ports sind das 32 Sensoren. Home Assistant lädt die Integration etwa 30 Sekunden später neu. Der Verlauf beginnt in diesem Moment.
+- **Richtung** aus Sicht des Geräts: „Gerät sendet“ ist das, was der Port empfängt.
+- **Durchsatz** ist der Mittelwert über 5 Minuten, kurze Spitzen wirken also niedriger. Stunden und Tage wachsen immer dann, wenn eine Stunde voll ist.
+- Hinter einem Access Point oder einem anderen Switch zeigt die Karte die Summe aller Geräte am Port.
+- Zum Abschalten deaktivierst du die Sensoren wieder unter *Einstellungen → Geräte & Dienste → Entitäten*.
+
 ## Gerätenamen
 
 Für jedes Gerät gilt der erste vorhandene Name:
@@ -197,7 +235,7 @@ Für jedes Gerät gilt der erste vorhandene Name:
 - Der Switch erlaubt nur eine Sitzung. Das Auslesen der Geräte (Vorgabe alle 30 Minuten) beendet eine offene Sitzung in seiner Weboberfläche. Link, Speed und Durchsatz werden jede Minute ohne Anmeldung gelesen.
 - Die Integration nutzt unverschlüsseltes HTTP. Das Passwort geht also unverschlüsselt durch dein Heimnetz. Manche Switche bieten auch HTTPS an, das nutzt die Integration noch nicht.
 - Hängen mehrere Geräte hinter einem Port, stehen Switche, Router und Repeater vorn. „+5“ heißt: fünf weitere Geräte.
-- Sensoren für einzelne Portwerte (Speed, Durchsatz, Datenmenge, Fehler) sind angelegt, aber ausgeschaltet. Schalte die ein, die du brauchst, zum Beispiel für Automationen.
+- Sensoren für einzelne Portwerte (Speed, Durchsatz, Datenmenge, Fehler) sind angelegt, aber ausgeschaltet. Schalte die ein, die du brauchst, zum Beispiel für Automationen. Die Datenmenge schaltet die Statistik-Karte auf Wunsch für alle Ports ein.
 
 ## Entstehung
 
