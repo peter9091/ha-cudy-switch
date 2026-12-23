@@ -1,0 +1,114 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cudy-Switch hinzufügen",
+        "description": "Modell, Portanzahl und Anmeldefelder werden automatisch erkannt. Das Auslesen der Geräte beendet jeweils eine offene Sitzung in der Weboberfläche des Switches.",
+        "data": {
+          "host": "IP-Adresse des Switches",
+          "fritzbox": "IP-Adresse der FRITZ!Box (optional)",
+          "interval": "Abfrage alle"
+        },
+        "data_description": {
+          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann werden Namen aus Home Assistant oder MAC-Adressen angezeigt.",
+          "interval": "Wie oft die Geräte an den Ports ermittelt werden. Link, Speed und Durchsatz kommen jede Minute."
+        }
+      },
+      "reconfigure": {
+        "title": "Cudy-Switch ändern",
+        "data": {
+          "host": "IP-Adresse des Switches",
+          "fritzbox": "IP-Adresse der FRITZ!Box (optional)",
+          "interval": "Abfrage alle"
+        },
+        "data_description": {
+          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann werden Namen aus Home Assistant oder MAC-Adressen angezeigt.",
+          "interval": "Wie oft die Geräte an den Ports ermittelt werden. Link, Speed und Durchsatz kommen jede Minute."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Anmeldung erneuern",
+        "description": "Der Switch hat die gespeicherte Anmeldung abgelehnt.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort der Weboberfläche"
+        }
+      },
+      "login": {
+        "title": "Anmeldung am {modell}",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort der Weboberfläche",
+          "community": "SNMP Read Community (optional)"
+        },
+        "data_description": {
+          "community": "Nur für Fehlerzähler und Laufzeit. SNMP muss im Switch eingeschaltet sein. Leer lassen, wenn du es nicht brauchst."
+        }
+      },
+      "reconfigure_login": {
+        "title": "Anmeldung am {modell}",
+        "description": "Passwort leer lassen, um das gespeicherte zu behalten.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort der Weboberfläche",
+          "community": "SNMP Read Community (optional)"
+        },
+        "data_description": {
+          "community": "Nur für Fehlerzähler und Laufzeit. SNMP muss im Switch eingeschaltet sein. Leer lassen, wenn du es nicht brauchst."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Der Switch lehnt die Anmeldung ab.",
+      "cannot_connect": "Der Switch ist nicht erreichbar oder antwortet unerwartet.",
+      "snmp": "Keine SNMP-Antwort. Ist SNMP im Switch eingeschaltet und die Community richtig?"
+    },
+    "abort": {
+      "already_configured": "Dieser Switch ist schon eingerichtet.",
+      "reconfigure_successful": "Die Änderungen sind gespeichert.",
+      "reauth_successful": "Die neue Anmeldung ist gespeichert.",
+      "wrong_device": "Unter dieser Adresse antwortet ein anderer Switch."
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {
+        "name": "Geräte aktualisieren"
+      }
+    },
+    "binary_sensor": {
+      "port_link": {
+        "name": "Port {port} Link"
+      }
+    },
+    "sensor": {
+      "active_ports": {
+        "name": "Aktive Ports"
+      },
+      "last_restart": {
+        "name": "Letzter Neustart"
+      },
+      "port_device": {
+        "name": "Port {port} Gerät"
+      },
+      "port_speed": {
+        "name": "Port {port} Speed"
+      },
+      "port_receive_rate": {
+        "name": "Port {port} Empfangen Rate"
+      },
+      "port_send_rate": {
+        "name": "Port {port} Gesendet Rate"
+      },
+      "port_received": {
+        "name": "Port {port} Empfangen Menge"
+      },
+      "port_sent": {
+        "name": "Port {port} Gesendet Menge"
+      },
+      "port_errors": {
+        "name": "Port {port} Fehler"
+      }
+    }
+  }
+}

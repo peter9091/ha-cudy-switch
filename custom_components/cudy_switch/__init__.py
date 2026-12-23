@@ -1,0 +1,56 @@
+"""Cudy-Switch: Geraete je Port, Portwerte und eine Dashboard-Karte."""
+
+import re
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
+
+from .const import DOMAIN
+from .coordinator import CudyConfigEntry, CudyCoordinator, CudyDaten, MessCoordinator
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+KARTE = "cudy-switch-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Stellt die Karte bereit; sie muss nicht als Ressource eingetragen werden."""
+    adresse = f"/{DOMAIN}/{KARTE}"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(adresse, str(Path(__file__).parent / "www" / KARTE), False)]
+    )
+    integration = await async_get_integration(hass, DOMAIN)
+    add_extra_js_url(hass, f"{adresse}?v={integration.version}")
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool:
+    """Richtet einen Switch ein."""
+    messung = MessCoordinator(hass, entry)
+    await messung.async_config_entry_first_refresh()
+    geraete = CudyCoordinator(hass, entry)
+    await geraete.async_config_entry_first_refresh()
+    entry.runtime_data = CudyDaten(geraete, messung)
+    geraete.andere_auffrischen()
+
+    # Reste entfernen: Version 0.1.0 hat immer 16 Ports angelegt
+    register = er.async_get(hass)
+    for eintrag in er.async_entries_for_config_entry(register, entry.entry_id):
+        port = re.search(r"_port_(\d+)_", eintrag.unique_id)
+        if port and int(port[1]) > len(messung.data.link):
+            register.async_remove(eintrag.entity_id)
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool:
+    """Entfernt einen Switch."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

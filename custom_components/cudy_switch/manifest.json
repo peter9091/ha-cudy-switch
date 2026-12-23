@@ -1,0 +1,18 @@
+{
+  "domain": "cudy_switch",
+  "name": "Cudy Switch",
+  "codeowners": [
+    "@peter9091"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://github.com/peter9091/ha-cudy-switch",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/peter9091/ha-cudy-switch/issues",
+  "requirements": [],
+  "version": "0.2.1"
+}

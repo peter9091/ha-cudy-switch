@@ -1,0 +1,114 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Cudy switch",
+        "description": "Model, port count and login fields are detected automatically. Reading the devices ends an open session in the switch's web interface.",
+        "data": {
+          "host": "Switch IP address",
+          "fritzbox": "FRITZ!Box IP address (optional)",
+          "interval": "Poll every"
+        },
+        "data_description": {
+          "fritzbox": "Provides the device names. Leave empty if you have none; names from Home Assistant or MAC addresses are shown instead.",
+          "interval": "How often the devices on the ports are detected. Link, speed and throughput update every minute."
+        }
+      },
+      "reconfigure": {
+        "title": "Change Cudy switch",
+        "data": {
+          "host": "Switch IP address",
+          "fritzbox": "FRITZ!Box IP address (optional)",
+          "interval": "Poll every"
+        },
+        "data_description": {
+          "fritzbox": "Provides the device names. Leave empty if you have none; names from Home Assistant or MAC addresses are shown instead.",
+          "interval": "How often the devices on the ports are detected. Link, speed and throughput update every minute."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Renew login",
+        "description": "The switch rejected the stored login.",
+        "data": {
+          "username": "Username",
+          "password": "Web interface password"
+        }
+      },
+      "login": {
+        "title": "Log in to {modell}",
+        "data": {
+          "username": "Username",
+          "password": "Web interface password",
+          "community": "SNMP read community (optional)"
+        },
+        "data_description": {
+          "community": "Only for error counters and uptime. SNMP must be enabled in the switch. Leave empty if you don't need it."
+        }
+      },
+      "reconfigure_login": {
+        "title": "Log in to {modell}",
+        "description": "Leave the password empty to keep the stored one.",
+        "data": {
+          "username": "Username",
+          "password": "Web interface password",
+          "community": "SNMP read community (optional)"
+        },
+        "data_description": {
+          "community": "Only for error counters and uptime. SNMP must be enabled in the switch. Leave empty if you don't need it."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The switch rejected the login.",
+      "cannot_connect": "The switch cannot be reached or gave an unexpected answer.",
+      "snmp": "No SNMP response. Is SNMP enabled in the switch and the community correct?"
+    },
+    "abort": {
+      "already_configured": "This switch is already configured.",
+      "reconfigure_successful": "Changes saved.",
+      "reauth_successful": "New login saved.",
+      "wrong_device": "A different switch answers at this address."
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {
+        "name": "Refresh devices"
+      }
+    },
+    "binary_sensor": {
+      "port_link": {
+        "name": "Port {port} link"
+      }
+    },
+    "sensor": {
+      "active_ports": {
+        "name": "Active ports"
+      },
+      "last_restart": {
+        "name": "Last restart"
+      },
+      "port_device": {
+        "name": "Port {port} device"
+      },
+      "port_speed": {
+        "name": "Port {port} speed"
+      },
+      "port_receive_rate": {
+        "name": "Port {port} receive rate"
+      },
+      "port_send_rate": {
+        "name": "Port {port} send rate"
+      },
+      "port_received": {
+        "name": "Port {port} received"
+      },
+      "port_sent": {
+        "name": "Port {port} sent"
+      },
+      "port_errors": {
+        "name": "Port {port} errors"
+      }
+    }
+  }
+}
