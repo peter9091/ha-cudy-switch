@@ -15,7 +15,7 @@ NAMEN = {ROUTER: "Router", PC: "PC", TV: "TV", HANDY: "Handy"}
 
 async def _einrichten(hass: HomeAssistant, tabellen: dict[str, dict]) -> dict[str, dict[int, dict]]:
     """Richtet je Tabelle einen Switch mit 8 Ports ein; liefert die Attribute je Switch und Port."""
-    hass.config.components.update({"frontend", "http"})
+    hass.config.components.update({"frontend", "http", "websocket_api"})
     messwerte = Messwerte(1.0, [True] * 8, [1000] * 8, [1] * 8, [1] * 8)
     api = "custom_components.cudy_switch.coordinator.CudyClient"
     class Client:

@@ -19,7 +19,7 @@ TECHNISCH = "PC-02-00-00-00-00-01"
 @pytest.fixture(autouse=True)
 def _switch(hass: HomeAssistant):
     """Ein Switch mit einem Geraet an Port 1; Frontend und Webserver werden nicht gebraucht."""
-    hass.config.components.update({"frontend", "http"})
+    hass.config.components.update({"frontend", "http", "websocket_api"})
     messwerte = Messwerte(1.0, [True, False], [1000, 0], [1, 0], [1, 0])
     with (
         patch("custom_components.cudy_switch.async_setup", return_value=True),
