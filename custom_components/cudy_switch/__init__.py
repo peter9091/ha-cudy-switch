@@ -39,7 +39,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool
     geraete = CudyCoordinator(hass, entry)
     await geraete.async_config_entry_first_refresh()
     entry.runtime_data = CudyDaten(geraete, messung)
-    geraete.andere_auffrischen()
 
     # Reste entfernen: Version 0.1.0 hat immer 16 Ports angelegt
     register = er.async_get(hass)
@@ -49,6 +48,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool
             register.async_remove(eintrag.entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Erst jetzt steht dieser Switch mit Namen in der Geraeteliste
+    geraete.andere_auffrischen()
 
     @callback
     def gestartet(_: HomeAssistant) -> None:

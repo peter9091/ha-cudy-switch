@@ -255,19 +255,31 @@ def dazwischen(eigene: str, macs: list[str], nachbarn: list[str], tabellen: dict
     }
 
 
+def gegenports(eigene: str, nachbarn: list[str], tabellen: dict[str, dict]) -> dict[str, int | None]:
+    """Port je Nachbar, an dem er uns sieht; None, wenn er uns gerade nicht eindeutig sieht."""
+    ports = {}
+    for n in nachbarn:
+        treffer = [port for port, dort in tabellen[n].items() if eigene in dort]
+        ports[n] = treffer[0] if len(treffer) == 1 else None
+    return ports
+
+
 def beschreibe(
-    macs: list[str], namen: dict, nachbarn: list[str], zwischen: set[str] = frozenset()
+    macs: list[str], namen: dict, nachbarn: dict[str, int | None], zwischen: set[str] = frozenset()
 ) -> dict:
-    """Fasst die Geraete eines Ports zusammen."""
+    """Fasst die Geraete eines Ports zusammen; nachbarn nennt je Switch dessen Gegenport."""
     alle = sorted((namen[m][0] for m in macs), key=str.lower)
     # Ein anderer Cudy-Switch am Port ist der Uplink, sonst zaehlen verkabelte Netzgeraete
     kandidaten = zwischen if nachbarn else macs
     vorn = sorted(namen[m][0] for m in kandidaten if namen[m][1] and NETZGERAET.search(namen[m][0]))
-    vorn += [namen[m][0] for m in nachbarn]
+    dazwischen_namen = vorn if nachbarn else []
+    vorn = vorn + [namen[m][0] for m in nachbarn]
     vorn = vorn or alle[:3]
     rest = len(alle) - len(vorn)
     return {
         "text": (", ".join(vorn) + (f" +{rest}" if rest else ""))[:250],
         "anzahl": len(alle),
         "geraete": alle,
+        "uplinks": [{"device": namen[m][0], "port": port} for m, port in nachbarn.items()],
+        "between": dazwischen_namen,
     }

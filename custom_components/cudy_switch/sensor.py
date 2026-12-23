@@ -1,7 +1,7 @@
 """Geraete und Messwerte je Port sowie eine Uebersicht fuer die Karte."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -142,11 +142,11 @@ class CudyPort(CudyEntity, SensorEntity, RestoreEntity):
     _attr_translation_key = "port_device"
     _attr_icon = "mdi:ethernet"
     # Alte Attributnamen aus 0.1.0, damit bestehende Ansichten weiter funktionieren
-    _unrecorded_attributes = frozenset({"anzahl", "geraete", "aktuell"})
+    _unrecorded_attributes = frozenset({"anzahl", "geraete", "aktuell", "uplinks", "between"})
 
     def __init__(self, entry: CudyConfigEntry, port: int) -> None:
         super().__init__(entry, entry.runtime_data.geraete, f"port_{port}_geraet", port)
-        self._merken(None, 0, [], False)
+        self._merken(None, {}, False)
         self._uebernehmen()
 
     @property
@@ -154,13 +154,17 @@ class CudyPort(CudyEntity, SensorEntity, RestoreEntity):
         """Der letzte Stand bleibt auch bei einem Ausfall sichtbar."""
         return True
 
-    def _merken(self, text: str | None, anzahl: int, geraete: list, aktuell: bool) -> None:
+    def _merken(self, text: str | None, werte: Mapping, aktuell: bool) -> None:
+        """Uebernimmt Werte des Coordinators oder die Attribute eines frueheren Zustands."""
+        anzahl, geraete = werte.get("anzahl", 0), werte.get("geraete", [])
         self._attr_native_value = text
         self._attr_extra_state_attributes = {
             "port": self._port,
             "count": anzahl,
             "devices": geraete,
             "current": aktuell,
+            "uplinks": werte.get("uplinks", []),
+            "between": werte.get("between", []),
             "anzahl": anzahl,
             "geraete": geraete,
             "aktuell": aktuell,
@@ -177,12 +181,11 @@ class CudyPort(CudyEntity, SensorEntity, RestoreEntity):
     def _uebernehmen(self) -> None:
         daten = (self.coordinator.data or {}).get(self._port)
         if self.coordinator.last_update_success and daten:
-            self._merken(daten["text"], daten["anzahl"], daten["geraete"], True)
+            self._merken(daten["text"], daten, True)
         elif self.coordinator.last_update_success and self._umgesteckt():
-            self._merken(None, 0, [], False)
+            self._merken(None, {}, False)
         else:
-            alt = self._attr_extra_state_attributes
-            self._merken(self._attr_native_value, alt["anzahl"], alt["geraete"], False)
+            self._merken(self._attr_native_value, self._attr_extra_state_attributes, False)
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -195,6 +198,5 @@ class CudyPort(CudyEntity, SensorEntity, RestoreEntity):
         alt = await self.async_get_last_state()
         if self._attr_native_value is None and alt:
             if alt.state not in ("unknown", "unavailable"):
-                werte = alt.attributes
-                self._merken(alt.state, werte.get("anzahl", 0), werte.get("geraete", []), False)
+                self._merken(alt.state, alt.attributes, False)
                 self._uebernehmen()
