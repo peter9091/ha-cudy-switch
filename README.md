@@ -13,6 +13,7 @@ Shows what is connected to each port of a Cudy switch with a web interface, with
 - Detects the model, the number of ports and whether the login needs a username. There are no per-model settings.
 - Device names per port, see [Device names](#device-names).
 - Dashboard card included: add the card, pick the switch, done.
+- Shows which ports connect your switches and which ports have several devices, see [Uplinks](#uplinks-and-ports-with-several-devices).
 - Error counters and uptime via SNMP (optional).
 - English and German.
 
@@ -41,7 +42,21 @@ Requires Home Assistant 2026.12 or later.
    ```yaml
    type: custom:cudy-switch-card
    device_id: <device ID of the switch>
+   heatmap: false  # optional, turns off the blue shading
    ```
+
+   The heatmap (blue shading by throughput and data volume) can also be turned off in the card editor. The numbers stay visible.
+
+## Uplinks and ports with several devices
+
+Ports with more than one device have a violet frame:
+
+- **"Uplink → Port 5":** another configured Cudy switch is on this port, connected through its port 5. The integration compares the MAC tables of all switches you have added.
+- **"6 devices":** everything else, for example an access point, an unmanaged switch or a computer with virtual machines.
+
+Hover over or tap a name to see all devices on the port. Hover over or tap a socket to highlight its tile, and the other way round.
+
+Unmanaged switches between two Cudy switches are invisible. After replugging, the display is correct once both switches have been read again.
 
 ## Device names
 
@@ -80,6 +95,7 @@ Zeigt für einen Cudy-Switch mit Weboberfläche, was an jedem Port hängt, mit S
 - Erkennt Modell, Portanzahl und ob zur Anmeldung ein Benutzername nötig ist. Es gibt keine Einstellungen je Modell.
 - Gerätenamen je Port, siehe [Gerätenamen](#gerätenamen).
 - Dashboard-Karte inklusive: Karte hinzufügen, Switch auswählen, fertig.
+- Zeigt, über welche Ports deine Switche verbunden sind und wo mehrere Geräte hängen, siehe [Uplinks](#uplinks-und-ports-mit-mehreren-geräten).
 - Fehlerzähler und Laufzeit per SNMP (freiwillig).
 
 ## Getestete Modelle
@@ -102,7 +118,18 @@ Benötigt Home Assistant 2026.12 oder neuer.
 ## Einrichtung
 
 1. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Cudy Switch*. IP-Adresse des Switches eintragen, danach folgt die Anmeldung.
-2. Im Dashboard *Karte hinzufügen → Cudy Switch* und den Switch auswählen.
+2. Im Dashboard *Karte hinzufügen → Cudy Switch* und den Switch auswählen. Die Heatmap (blaue Färbung nach Durchsatz und Datenmenge) lässt sich dort abschalten, in YAML mit `heatmap: false`. Die Zahlen bleiben sichtbar.
+
+## Uplinks und Ports mit mehreren Geräten
+
+Ports mit mehr als einem Gerät haben einen violetten Rahmen:
+
+- **„Uplink → Port 5“:** Hier hängt ein anderer eingerichteter Cudy-Switch, verbunden über seinen Port 5. Dafür vergleicht die Integration die MAC-Tabellen aller hinzugefügten Switche.
+- **„6 Geräte“:** alles andere, etwa ein Access Point, ein unverwalteter Switch oder ein Rechner mit virtuellen Maschinen.
+
+Name überfahren oder antippen zeigt alle Geräte am Port. Buchse überfahren oder antippen hebt das passende Feld hervor und umgekehrt.
+
+Unverwaltete Switche zwischen zwei Cudy-Switchen sind nicht zu sehen. Nach dem Umstecken stimmt die Anzeige, sobald beide Switche neu ausgelesen sind.
 
 ## Gerätenamen
 

@@ -25,6 +25,7 @@ from .api import (
     dazwischen,
     direkte_nachbarn,
     fritz_name,
+    gegenports,
     mac_kurz,
     mac_lesbar,
     nur_mac,
@@ -208,7 +209,9 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
         for port, macs in self.info.ports.items():
             nachbarn = direkte_nachbarn(self.info.mac, macs, tabellen)
             zwischen = dazwischen(self.info.mac, macs, nachbarn, tabellen)
-            ports[port] = beschreibe(macs, namen, nachbarn, zwischen)
+            ports[port] = beschreibe(
+                macs, namen, gegenports(self.info.mac, nachbarn, tabellen), zwischen
+            )
         return ports
 
     @callback
