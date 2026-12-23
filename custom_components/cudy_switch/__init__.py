@@ -6,9 +6,10 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -48,6 +49,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool
             register.async_remove(eintrag.entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def gestartet(_: HomeAssistant) -> None:
+        geraete.neu_beschreiben()
+
+    # Beim Start von Home Assistant fehlen die device_tracker anderer Integrationen oft noch
+    entry.async_on_unload(async_at_started(hass, gestartet))
     return True
 
 
