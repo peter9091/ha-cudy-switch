@@ -1,6 +1,8 @@
 // Karte der Integration "Cudy Switch": Front, Geraete und Durchsatz eines Switches.
 // Einstellungen im Karteneditor: device_id (Switch), title, heatmap (Vorgabe an)
 // sowie heatmap_color und frame_color als [rot, gruen, blau], je 0 bis 255.
+import { NUR_MAC, led, neben, sicher } from './basis.js';
+
 const TEXTE = {
   de: {
     switch: 'Switch', titel: 'Titel (optional)', aus: 'aus', keinLink: 'kein Link', durchsatz: 'Durchsatz', menge: 'Datenmenge seit Neustart',
@@ -25,9 +27,7 @@ const RAHMEN = [3, 169, 244];
 const HEATMAP = [42, 120, 214];
 const farbwert = (wert, vorgabe) => Array.isArray(wert) && wert.length === 3 && wert.every(v => v >= 0 && v <= 255) ? wert.map(Number) : vorgabe;
 const helligkeit = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
-const NUR_MAC = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
 const LEER = ['unknown', 'unavailable', ''];
-const sicher = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const zahl = (v, n) => v == null || isNaN(v) ? '–' : v.toFixed(n).replace('.', KOMMA);
 const tempo = v => v < 1000 ? `${v} Mbit/s` : `${String(v / 1000).replace('.', KOMMA)} Gbit/s`;
 const rate = v => zahl(v, v < 10 ? 2 : v < 100 ? 1 : 0) + (v == null ? '' : '<small> Mbit/s</small>');
@@ -101,8 +101,6 @@ const STIL = `
   #details ul.wenige { columns: auto; }
   #details .dtitel + ul { margin-top: 0; font-variant-numeric: tabular-nums; }
   #details li { break-inside: avoid; overflow-wrap: anywhere; }`;
-
-const led = speed => speed >= 1000 ? '#8fe01c' : speed > 0 ? '#ffb000' : '';
 
 function buchse(d, oben) {
   const kontakte = [17, 19.3, 21.6, 23.9, 26.2, 28.5, 30.8, 33.1]
@@ -243,12 +241,7 @@ class CudySwitchCard extends HTMLElement {
     this._details.showPopover();
     this._offen = port;
     this._fest = fest;
-    // Unter den Namen, bei Platzmangel darueber, immer im sichtbaren Bereich
-    const a = anker.getBoundingClientRect(), b = this._details.getBoundingClientRect(), rand = 8;
-    const oben = a.bottom + 4 + b.height <= innerHeight - rand ? a.bottom + 4 : Math.max(rand, a.top - 4 - b.height);
-    const links = Math.max(rand, Math.min(a.left, document.documentElement.clientWidth - rand - b.width));
-    this._details.style.top = `${oben + scrollY}px`;
-    this._details.style.left = `${links + scrollX}px`;
+    neben(this._details, anker);
   }
 
   set hass(hass) {

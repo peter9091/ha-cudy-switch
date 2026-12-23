@@ -1,4 +1,4 @@
-"""Cudy-Switch: Geraete je Port, Portwerte und eine Dashboard-Karte."""
+"""Cudy-Switch: Geraete je Port, Portwerte und zwei Dashboard-Karten."""
 
 import re
 from pathlib import Path
@@ -15,20 +15,24 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 from .coordinator import CudyConfigEntry, CudyCoordinator, CudyDaten, MessCoordinator
+from .websocket import registrieren
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-KARTE = "cudy-switch-card.js"
+KARTEN = ("cudy-switch-card.js", "cudy-topology-card.js")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Stellt die Karte bereit; sie muss nicht als Ressource eingetragen werden."""
-    adresse = f"/{DOMAIN}/{KARTE}"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(adresse, str(Path(__file__).parent / "www" / KARTE), False)]
-    )
+    """Stellt die Karten bereit; sie muessen nicht als Ressource eingetragen werden."""
     integration = await async_get_integration(hass, DOMAIN)
-    add_extra_js_url(hass, f"{adresse}?v={integration.version}")
+    # Version im Pfad statt als Parameter: So laedt der Browser nach einem Update auch basis.js neu
+    adresse = f"/{DOMAIN}/{integration.version}"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(adresse, str(Path(__file__).parent / "www"), False)]
+    )
+    for karte in KARTEN:
+        add_extra_js_url(hass, f"{adresse}/{karte}")
+    registrieren(hass)
     return True
 
 

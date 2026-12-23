@@ -13,6 +13,7 @@ Shows what is connected to each port of a Cudy switch with a web interface, with
 - Detects the model, the number of ports and whether the login needs a username. There are no per-model settings.
 - Device names per port, see [Device names](#device-names).
 - Dashboard card included: add the card, pick the switch, done.
+- Second card with an overview of the whole network, see [Topology card](#topology-card).
 - Shows which ports connect your switches and which ports have several devices, see [Uplinks](#uplinks-and-ports-with-several-devices).
 - Error counters and uptime via SNMP (optional).
 - English and German.
@@ -61,6 +62,24 @@ Hover over or tap a name to see all devices on the port. Hover over or tap a soc
 
 Unmanaged switches between two Cudy switches are invisible. After replugging, the display is correct once both switches have been read again.
 
+## Topology card
+
+![Topology card with router, three switches and access points, with example values](images/topology-en.png)
+
+Choose *Add card → Cudy Topology*, there is nothing to set up. In YAML:
+
+```yaml
+type: custom:cudy-topology-card
+# optional:
+title: Network
+router: "02:00:00:00:00:01"   # MAC address, only if the router is not detected
+```
+
+- **Lines** show the ports at both ends and the current throughput, ↓ towards the devices. If there is not enough room for the diagram, the boxes are stacked.
+- **Router:** the default gateway of Home Assistant. If it is not detected, for example in Docker without host networking, select it in the card editor.
+- **Access points and repeaters:** with `device_tracker` entities that have a `connected_to` attribute, as provided by FRITZ!Box Tools, devices are assigned to their access point, and repeaters connected by Wi-Fi get a dashed line. Without them, the card shows the devices behind a port as one group.
+- Devices that have been silent for a while disappear from the MAC table of the switch and therefore from the card. Unmanaged switches are invisible.
+
 ## Device names
 
 For each device the first available name is used:
@@ -73,7 +92,7 @@ For each device the first available name is used:
 ## Good to know
 
 - The switch allows only one session. Reading the devices (every 30 minutes by default) ends an open session in its web interface. Link, speed and throughput are read every minute without logging in.
-- The switch only offers unencrypted HTTP, so the password travels unencrypted through your local network.
+- The integration uses unencrypted HTTP, so the password travels unencrypted through your local network. Some switches also offer HTTPS; the integration does not use it yet.
 - Names of switches, routers and repeaters are shown first when several devices are behind one port. "+5" means five more devices.
 - Sensors for single port values (speed, throughput, data volume, errors) exist but are disabled. Enable the ones you need, for example for automations.
 
@@ -98,6 +117,7 @@ Zeigt für einen Cudy-Switch mit Weboberfläche, was an jedem Port hängt, mit S
 - Erkennt Modell, Portanzahl und ob zur Anmeldung ein Benutzername nötig ist. Es gibt keine Einstellungen je Modell.
 - Gerätenamen je Port, siehe [Gerätenamen](#gerätenamen).
 - Dashboard-Karte inklusive: Karte hinzufügen, Switch auswählen, fertig.
+- Zweite Karte mit einer Übersicht des ganzen Netzwerks, siehe [Topologie-Karte](#topologie-karte).
 - Zeigt, über welche Ports deine Switche verbunden sind und wo mehrere Geräte hängen, siehe [Uplinks](#uplinks-und-ports-mit-mehreren-geräten).
 - Fehlerzähler und Laufzeit per SNMP (freiwillig).
 
@@ -145,6 +165,24 @@ Name überfahren oder antippen zeigt alle Geräte am Port. Buchse überfahren od
 
 Unverwaltete Switche zwischen zwei Cudy-Switchen sind nicht zu sehen. Nach dem Umstecken stimmt die Anzeige, sobald beide Switche neu ausgelesen sind.
 
+## Topologie-Karte
+
+![Topologie-Karte mit Router, drei Switchen und Access Points, mit Beispielwerten](images/topology-de.png)
+
+*Karte hinzufügen → Cudy Topology* auswählen, einzustellen ist nichts. In YAML:
+
+```yaml
+type: custom:cudy-topology-card
+# freiwillig:
+title: Netzwerk
+router: "02:00:00:00:00:01"   # MAC-Adresse, nur falls der Router nicht erkannt wird
+```
+
+- **Linien** zeigen die Ports an beiden Enden und den aktuellen Durchsatz, ↓ zu den Geräten hin. Reicht der Platz für das Diagramm nicht, stehen die Kästen untereinander.
+- **Router:** das Standard-Gateway von Home Assistant. Wird er nicht erkannt, etwa in Docker ohne Host-Netzwerk, wählst du ihn im Karteneditor aus.
+- **Access Points und Repeater:** Mit `device_tracker`, die ein Attribut `connected_to` haben, wie bei FRITZ!Box Tools, stehen die Geräte bei ihrem Access Point, und per WLAN verbundene Repeater bekommen eine gestrichelte Linie. Ohne sie zeigt die Karte die Geräte hinter einem Port als eine Gruppe.
+- Geräte, die länger still sind, verschwinden aus der MAC-Tabelle des Switches und damit aus der Karte. Unverwaltete Switche sind nicht zu sehen.
+
 ## Gerätenamen
 
 Für jedes Gerät gilt der erste vorhandene Name:
@@ -157,7 +195,7 @@ Für jedes Gerät gilt der erste vorhandene Name:
 ## Gut zu wissen
 
 - Der Switch erlaubt nur eine Sitzung. Das Auslesen der Geräte (Vorgabe alle 30 Minuten) beendet eine offene Sitzung in seiner Weboberfläche. Link, Speed und Durchsatz werden jede Minute ohne Anmeldung gelesen.
-- Der Switch bietet nur unverschlüsseltes HTTP. Das Passwort geht also unverschlüsselt durch dein Heimnetz.
+- Die Integration nutzt unverschlüsseltes HTTP. Das Passwort geht also unverschlüsselt durch dein Heimnetz. Manche Switche bieten auch HTTPS an, das nutzt die Integration noch nicht.
 - Hängen mehrere Geräte hinter einem Port, stehen Switche, Router und Repeater vorn. „+5“ heißt: fünf weitere Geräte.
 - Sensoren für einzelne Portwerte (Speed, Durchsatz, Datenmenge, Fehler) sind angelegt, aber ausgeschaltet. Schalte die ein, die du brauchst, zum Beispiel für Automationen.
 
