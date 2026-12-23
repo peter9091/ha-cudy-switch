@@ -10,7 +10,7 @@
           "interval": "Poll every"
         },
         "data_description": {
-          "fritzbox": "Provides the device names. Leave empty if you have none; names from Home Assistant or MAC addresses are shown instead.",
+          "fritzbox": "Provides the device names. Leave empty if you have none; names then come from Home Assistant (device list and device trackers with a MAC address).",
           "interval": "How often the devices on the ports are detected. Link, speed and throughput update every minute."
         }
       },
@@ -22,7 +22,7 @@
           "interval": "Poll every"
         },
         "data_description": {
-          "fritzbox": "Provides the device names. Leave empty if you have none; names from Home Assistant or MAC addresses are shown instead.",
+          "fritzbox": "Provides the device names. Leave empty if you have none; names then come from Home Assistant (device list and device trackers with a MAC address).",
           "interval": "How often the devices on the ports are detected. Link, speed and throughput update every minute."
         }
       },
@@ -68,6 +68,35 @@
       "reconfigure_successful": "Changes saved.",
       "reauth_successful": "New login saved.",
       "wrong_device": "A different switch answers at this address."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Custom device names",
+        "description": "A custom name takes precedence over FRITZ!Box and Home Assistant. It belongs to the MAC address, so it applies on every port and to all Cudy switches.",
+        "data": {
+          "names": "Names"
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "An entry is not a valid MAC address.",
+      "duplicate_mac": "A device is listed more than once.",
+      "empty_name": "A name is empty."
+    }
+  },
+  "selector": {
+    "names": {
+      "fields": {
+        "mac": {
+          "name": "Device",
+          "description": "Select a device on the switch or enter a MAC address."
+        },
+        "name": {
+          "name": "Name"
+        }
+      }
     }
   },
   "entity": {

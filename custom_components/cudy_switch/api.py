@@ -189,6 +189,17 @@ def mac_lesbar(mac: str) -> str:
     return ":".join(mac[i : i + 2] for i in range(0, 12, 2)).upper()
 
 
+def mac_kurz(text: str) -> str | None:
+    """Wandelt jede uebliche Schreibweise in 12 Hexziffern klein; None, wenn es keine MAC ist."""
+    mac = re.sub(r"[\s:.-]", "", text).lower()
+    return mac if re.fullmatch(r"[0-9a-f]{12}", mac) else None
+
+
+def nur_mac(name: str, mac: str) -> bool:
+    """Router benennen unbekannte Geraete nach ihrer MAC; so ein Name sagt nichts aus."""
+    return mac in re.sub(r"[^0-9a-z]", "", name.lower())
+
+
 def fritz_name(fritzbox: str, mac: str) -> tuple[str, bool] | None:
     """Liefert (Name, haengt per Kabel) aus der FRITZ!Box."""
     dienst = "urn:dslforum-org:service:Hosts:1"

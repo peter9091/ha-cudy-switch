@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -25,9 +25,18 @@ from .api import (
     dazwischen,
     direkte_nachbarn,
     fritz_name,
+    mac_kurz,
     mac_lesbar,
+    nur_mac,
 )
-from .const import CONF_COMMUNITY, CONF_FRITZBOX, CONF_INTERVAL, DEFAULT_INTERVAL, DOMAIN
+from .const import (
+    CONF_COMMUNITY,
+    CONF_FRITZBOX,
+    CONF_INTERVAL,
+    CONF_NAMES,
+    DEFAULT_INTERVAL,
+    DOMAIN,
+)
 from .snmp import snmp_lesen
 
 _LOGGER = logging.getLogger(__name__)
@@ -138,13 +147,49 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
         macs = {m for ms in info.ports.values() for m in ms}
         return info, {m: fritz_name(fritzbox, m) if fritzbox else None for m in macs}
 
-    def _name(self, mac: str) -> tuple[str, bool]:
-        """Ersatzname, wenn die FRITZ!Box fehlt oder das Geraet nicht kennt."""
+    def _eigene_namen(self) -> dict[str, str]:
+        """Von Hand vergebene Namen aller Switche; bei Widerspruch gilt der eigene Eintrag."""
+        eintraege = self.hass.config_entries.async_entries(DOMAIN)
+        eintraege.sort(key=lambda e: e.entry_id == self.config_entry.entry_id)
+        return {
+            n[CONF_MAC]: n[CONF_NAME] for e in eintraege for n in e.options.get(CONF_NAMES, [])
+        }
+
+    def _tracker_namen(self) -> dict[str, str]:
+        """Namen der device_tracker, die eine MAC melden."""
+        namen: dict[str, str] = {}
+        for tracker in self.hass.states.async_all("device_tracker"):
+            mac = mac_kurz(str(tracker.attributes.get("mac", "")))
+            if not mac:
+                continue
+            for name in (tracker.name, tracker.attributes.get("host_name")):
+                if name and not nur_mac(name, mac):
+                    namen.setdefault(mac, name)
+        return namen
+
+    def _ha_name(self, mac: str, tracker: dict[str, str]) -> str | None:
+        """Name aus der Geraeteliste von Home Assistant, sonst vom device_tracker."""
         geraete = dr.async_get(self.hass).async_get_devices(
             connections={(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
         )
-        name = next((n for g in geraete if (n := g.name_by_user or g.name)), None)
-        return name or mac_lesbar(mac), name is not None
+        for geraet in geraete:
+            if geraet.name_by_user:
+                return geraet.name_by_user
+        for geraet in geraete:
+            if geraet.name and not nur_mac(geraet.name, mac):
+                return geraet.name
+        return tracker.get(mac)
+
+    def benennen(self) -> dict[str, tuple[str, bool]]:
+        """(Name, haengt per Kabel) je MAC: von Hand, FRITZ!Box, Home Assistant, sonst die MAC."""
+        eigene = self._eigene_namen()
+        tracker = self._tracker_namen()
+        namen = {}
+        for mac, fritz in self.namen.items():
+            name, kabel = fritz or (self._ha_name(mac, tracker), True)
+            name = eigene.get(mac) or name
+            namen[mac] = (name, kabel) if name else (mac_lesbar(mac), False)
+        return namen
 
     def _andere(self) -> list[CudyCoordinator]:
         return [
@@ -157,7 +202,7 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
 
     def beschreiben(self) -> dict[int, dict]:
         """Benennt die Ports; braucht fuer Uplinks die Tabellen der anderen Switche."""
-        namen = {m: n or self._name(m) for m, n in self.namen.items()}
+        namen = self.benennen()
         tabellen = {c.info.mac: c.info.ports for c in self._andere()}
         ports = {}
         for port, macs in self.info.ports.items():
@@ -166,11 +211,16 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
             ports[port] = beschreibe(macs, namen, nachbarn, zwischen)
         return ports
 
+    @callback
+    def neu_beschreiben(self) -> None:
+        """Rechnet Namen und Uplinks ohne neue Abfrage des Switches nach."""
+        self.data = self.beschreiben()
+        self.async_update_listeners()
+
     def andere_auffrischen(self) -> None:
         """Rechnet die Uplinks der anderen Switche mit unserer neuen Tabelle nach."""
         for anderer in self._andere():
-            anderer.data = anderer.beschreiben()
-            anderer.async_update_listeners()
+            anderer.neu_beschreiben()
 
     async def _async_update_data(self) -> dict[int, dict]:
         try:

@@ -10,7 +10,7 @@
           "interval": "Abfrage alle"
         },
         "data_description": {
-          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann werden Namen aus Home Assistant oder MAC-Adressen angezeigt.",
+          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann kommen die Namen aus Home Assistant (Geräteliste und device_tracker mit MAC-Adresse).",
           "interval": "Wie oft die Geräte an den Ports ermittelt werden. Link, Speed und Durchsatz kommen jede Minute."
         }
       },
@@ -22,7 +22,7 @@
           "interval": "Abfrage alle"
         },
         "data_description": {
-          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann werden Namen aus Home Assistant oder MAC-Adressen angezeigt.",
+          "fritzbox": "Liefert die Gerätenamen. Leer lassen, wenn du keine hast; dann kommen die Namen aus Home Assistant (Geräteliste und device_tracker mit MAC-Adresse).",
           "interval": "Wie oft die Geräte an den Ports ermittelt werden. Link, Speed und Durchsatz kommen jede Minute."
         }
       },
@@ -68,6 +68,35 @@
       "reconfigure_successful": "Die Änderungen sind gespeichert.",
       "reauth_successful": "Die neue Anmeldung ist gespeichert.",
       "wrong_device": "Unter dieser Adresse antwortet ein anderer Switch."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Eigene Gerätenamen",
+        "description": "Ein eigener Name hat Vorrang vor FRITZ!Box und Home Assistant. Er gehört zur MAC-Adresse, gilt also an jedem Port und für alle Cudy-Switche.",
+        "data": {
+          "names": "Namen"
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "Eine Eingabe ist keine gültige MAC-Adresse.",
+      "duplicate_mac": "Ein Gerät steht mehrfach in der Liste.",
+      "empty_name": "Ein Name ist leer."
+    }
+  },
+  "selector": {
+    "names": {
+      "fields": {
+        "mac": {
+          "name": "Gerät",
+          "description": "Gerät am Switch auswählen oder eine MAC-Adresse eingeben."
+        },
+        "name": {
+          "name": "Name"
+        }
+      }
     }
   },
   "entity": {

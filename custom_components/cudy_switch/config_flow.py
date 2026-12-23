@@ -8,19 +8,47 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.const import CONF_HOST, CONF_MAC, CONF_NAME, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    ObjectSelector,
+    ObjectSelectorConfig,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .api import Abfrage, CudyAnmeldung, CudyClient, CudyFehler, Geraet
-from .const import CONF_COMMUNITY, CONF_FRITZBOX, CONF_INTERVAL, DEFAULT_INTERVAL, DOMAIN
+from .api import (
+    Abfrage,
+    CudyAnmeldung,
+    CudyClient,
+    CudyFehler,
+    Geraet,
+    mac_kurz,
+    mac_lesbar,
+)
+from .const import (
+    CONF_COMMUNITY,
+    CONF_FRITZBOX,
+    CONF_INTERVAL,
+    CONF_NAMES,
+    DEFAULT_INTERVAL,
+    DOMAIN,
+)
 from .snmp import snmp_lesen
 
 # "new-password" haelt Browser davon ab, ein gespeichertes fremdes Passwort einzusetzen
@@ -65,6 +93,71 @@ def _mit_snmp(schema: vol.Schema, vorgabe: Mapping[str, Any]) -> vol.Schema:
     return schema.extend({feld: str})
 
 
+def _namensliste(bekannt: Mapping[str, str]) -> ObjectSelector:
+    """Liste aus MAC und Name; bekannt sind die Geraete am Switch (MAC -> bisheriger Name)."""
+    auswahl = [
+        SelectOptionDict(value=lang, label=name if name == lang else f"{name} ({lang})")
+        for lang, name in sorted(
+            ((mac_lesbar(m), n) for m, n in bekannt.items()), key=lambda b: b[1].lower()
+        )
+    ]
+    return ObjectSelector(
+        ObjectSelectorConfig(
+            multiple=True,
+            label_field=CONF_NAME,
+            description_field=CONF_MAC,
+            translation_key=CONF_NAMES,
+            fields={
+                CONF_MAC: {
+                    "required": True,
+                    "selector": SelectSelector(
+                        SelectSelectorConfig(
+                            options=auswahl, custom_value=True, mode=SelectSelectorMode.DROPDOWN
+                        )
+                    ),
+                },
+                CONF_NAME: {"required": True, "selector": TextSelector()},
+            },
+        )
+    )
+
+
+class CudyOptionsFlow(OptionsFlowWithReload):
+    """Eigene Namen; sie haben Vorrang vor allen anderen Quellen."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Zeigt und speichert die Namensliste."""
+        eintrag = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            liste = user_input.get(CONF_NAMES, [])
+            namen = {mac_kurz(n[CONF_MAC]): n[CONF_NAME].strip() for n in liste}
+            if None in namen:
+                errors[CONF_NAMES] = "invalid_mac"
+            elif len(namen) < len(liste):
+                errors[CONF_NAMES] = "duplicate_mac"
+            elif not all(namen.values()):
+                errors[CONF_NAMES] = "empty_name"
+            else:
+                return self.async_create_entry(
+                    data={CONF_NAMES: [{CONF_MAC: m, CONF_NAME: n} for m, n in namen.items()]}
+                )
+        else:
+            liste = [
+                {CONF_MAC: mac_lesbar(n[CONF_MAC]), CONF_NAME: n[CONF_NAME]}
+                for n in eintrag.options.get(CONF_NAMES, [])
+            ]
+        bekannt = {}
+        if eintrag.state is ConfigEntryState.LOADED:
+            bekannt = {m: n for m, (n, _) in eintrag.runtime_data.geraete.benennen().items()}
+        feld = vol.Optional(CONF_NAMES, description={"suggested_value": liste})
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({feld: _namensliste(bekannt)}),
+            errors=errors,
+        )
+
+
 class CudyConfigFlow(ConfigFlow, domain=DOMAIN):
     """Dialoge der Integration."""
 
@@ -72,6 +165,12 @@ class CudyConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _daten: dict[str, Any]
     _geraet: Geraet
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> CudyOptionsFlow:
+        """Eigene Namen stehen unter "Konfigurieren"."""
+        return CudyOptionsFlow()
 
     async def _erkennen(self, host: str) -> dict[str, str]:
         try:
