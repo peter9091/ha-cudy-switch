@@ -12,3 +12,11 @@ export function neben(popover, anker) {
   popover.style.top = `${oben + scrollY}px`;
   popover.style.left = `${links + scrollX}px`;
 }
+
+// Meldet eine Karte samt Editor an, sobald Home Assistant selbst gestartet ist. Sein Kern ersetzt beim
+// Laden die Registry customElements; was vorher angemeldet wurde, findet das Dashboard nicht mehr
+// und zeigt "Konfigurationsfehler".
+export async function anmelden(klassen) {
+  await customElements.whenDefined('home-assistant');
+  for (const [name, klasse] of Object.entries(klassen)) if (!customElements.get(name)) customElements.define(name, klasse);
+}
