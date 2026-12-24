@@ -96,7 +96,7 @@ title: Port statistics
 
 - **Turn on recording:** the history needs two sensors per port, received and sent data volume, and these are disabled by default. An administrator turns them on for all ports with one click in the card: 32 sensors for a switch with 16 ports. Home Assistant reloads the integration about 30 seconds later. The history starts at that moment.
 - **Directions** are from the point of view of the device: "Device sends" is what the port receives.
-- **Throughput** is the average over 5 minutes, so short peaks look lower. Hours and days are added once each hour is complete.
+- **Throughput** is shown minute by minute, as often as the switch is read, and updates by itself. It comes from the recorder history: if you shorten its retention to less than a day, the chart starts later. Times when Home Assistant or the switch was down stay empty; after a start, the counters are unknown for one minute. Hours and days are added once each hour is complete.
 - Behind an access point or another switch, the card shows the total of all devices on the port.
 - To stop recording, disable the sensors again under *Settings → Devices & services → Entities*.
 
@@ -219,7 +219,7 @@ title: Port-Statistik
 
 - **Aufzeichnung einschalten:** Der Verlauf braucht zwei Sensoren je Port, empfangene und gesendete Datenmenge, und die sind ab Werk aus. Ein Administrator schaltet sie in der Karte mit einem Klick für alle Ports ein, bei 16 Ports sind das 32 Sensoren. Home Assistant lädt die Integration etwa 30 Sekunden später neu. Der Verlauf beginnt in diesem Moment.
 - **Richtung** aus Sicht des Geräts: „Gerät sendet“ ist das, was der Port empfängt.
-- **Durchsatz** ist der Mittelwert über 5 Minuten, kurze Spitzen wirken also niedriger. Stunden und Tage wachsen immer dann, wenn eine Stunde voll ist.
+- **Durchsatz** erscheint in Minutenwerten, so oft wird der Switch gelesen, und aktualisiert sich von selbst. Er kommt aus dem Verlauf des Recorders: Hebt der weniger als einen Tag auf, beginnt das Diagramm später. Zeiten, in denen Home Assistant oder der Switch aus war, bleiben leer; nach einem Start sind die Zähler eine Minute lang unbekannt. Stunden und Tage wachsen immer dann, wenn eine Stunde voll ist.
 - Hinter einem Access Point oder einem anderen Switch zeigt die Karte die Summe aller Geräte am Port.
 - Zum Abschalten deaktivierst du die Sensoren wieder unter *Einstellungen → Geräte & Dienste → Entitäten*.
 
