@@ -1,6 +1,7 @@
 // Karte "Cudy Statistics": Durchsatz und Datenmenge eines Ports als Verlauf, alle Switche zur Auswahl.
-// Die Werte kommen aus der Statistik von Home Assistant zu den Mengen-Sensoren der Ports. Diese sind
-// ab Werk aus; die Karte schaltet sie auf Knopfdruck ein. Der Durchsatz ist die Menge je 5 Minuten.
+// Die Werte kommen von den Mengen-Sensoren der Ports: Stunden und Tage aus der Statistik von Home
+// Assistant, der Durchsatz je Minute aus dem Verlauf. Die Sensoren sind ab Werk aus; die Karte schaltet
+// sie auf Knopfdruck ein.
 // Einstellung im Karteneditor: title.
 import { anmelden, led, sicher } from './basis.js';
 
@@ -10,7 +11,7 @@ const TEXTE = {
     tag: 'Durchsatz · 24 Stunden', woche: 'Datenmenge je Stunde · 7 Tage', monat: 'Datenmenge je Tag · 30 Tage',
     aus: n => `Ports noch ohne Aufzeichnung: ${n}`, knopf: n => `Aufzeichnung einschalten (${n} Sensoren)`,
     admin: 'Ein Administrator kann sie in dieser Karte einschalten.', laeuft: 'Wird eingeschaltet …',
-    portAus: 'Für diesen Port wird nichts aufgezeichnet.', warten: 'Noch keine Daten. Der Durchsatz erscheint etwa 10 Minuten nach dem Einschalten, Stunden und Tage nach der nächsten vollen Stunde.', keineDaten: 'Noch keine Daten',
+    portAus: 'Für diesen Port wird nichts aufgezeichnet.', warten: 'Noch keine Daten. Der Durchsatz erscheint wenige Minuten nach dem Einschalten, Stunden und Tage nach der nächsten vollen Stunde.', keineDaten: 'Noch keine Daten',
     fehler: 'Statistik nicht verfügbar', laden: 'Lädt …', skala: '„Sendet“ und „empfängt“ aus Sicht des Geräts am Port. Jedes Diagramm hat seine eigene Skala.',
   },
   en: {
@@ -18,7 +19,7 @@ const TEXTE = {
     tag: 'Throughput · 24 hours', woche: 'Data volume per hour · 7 days', monat: 'Data volume per day · 30 days',
     aus: n => `Ports not yet recorded: ${n}`, knopf: n => `Turn on recording (${n} sensors)`,
     admin: 'An administrator can turn it on in this card.', laeuft: 'Turning on …',
-    portAus: 'Nothing is recorded for this port.', warten: 'No data yet. Throughput appears about 10 minutes after turning on recording, hours and days after the next full hour.', keineDaten: 'No data yet',
+    portAus: 'Nothing is recorded for this port.', warten: 'No data yet. Throughput appears a few minutes after turning on recording, hours and days after the next full hour.', keineDaten: 'No data yet',
     fehler: 'Statistics not available', laden: 'Loading …', skala: '“Sends” and “receives” from the point of view of the device on the port. Each chart has its own scale.',
   },
 };
@@ -26,7 +27,9 @@ const LEER = ['unknown', 'unavailable', ''];
 // Sicht des Geraets: Was der Port empfaengt, hat das Geraet gesendet
 const RICHTUNG = { port_received: 'sendet', port_sent: 'empfaengt' };
 const BEREICHE = ['tag', 'woche', 'monat'];
-const STUNDE = 36e5, TAKT = 3e5;
+const MINUTE = 6e4, STUNDE = 36e5;
+// So oft wird die Statistik neu geholt; Home Assistant ergaenzt sie stuendlich
+const TAKT = 3e5;
 // Masse der Diagramme in px
 const HOEHE = 156, LINKS = 44, RECHTS = 14, OBEN = 22, UNTEN = 20;
 // Letzte Auswahl; Home Assistant baut die Karte bei jedem Wechsel der Ansicht neu auf
@@ -81,6 +84,40 @@ const rund = v => {
 const einheitRate = max => max < 0.1 ? ['kbit/s', 1000] : ['Mbit/s', 1];
 const einheitMenge = max => max < 1 ? ['kB', 1000] : max < 1000 ? ['MB', 1] : max < 1e6 ? ['GB', 1e-3] : ['TB', 1e-6];
 
+// Umrechnung der Einheit eines Mengen-Sensors in MB; in Home Assistant ist sie je Sensor einstellbar
+const inMB = einheit => {
+  const [, vorsatz, binaer, art] = /^([kMGTPEZY]?)(i?)(B|bit)$/.exec(einheit) || [, 'M', '', 'B'];
+  return (binaer ? 1024 : 1000) ** ' kMGTPEZY'.indexOf(vorsatz || ' ') / 1e6 / (art === 'bit' ? 8 : 1);
+};
+
+// Zaehlerstaende [{ s, lu in s }] zu [[Zeit in ms, Mbit/s], ...]; null = keine Messung.
+// Home Assistant speichert nur Aenderungen: Ohne neuen Eintrag stand der Zaehler still, also 0.
+function durchsatz(verlauf, von, jetzt, faktor) {
+  const punkte = [];
+  let alt = null;
+  const ruhe = bis => {
+    let z = alt.t + MINUTE;
+    for (; z <= bis - MINUTE / 2; z += MINUTE) punkte.push([z, 0]);
+    return z > alt.t + MINUTE;
+  };
+  for (const { s, lu } of verlauf) {
+    const t = Math.max(von, lu * 1000), v = s === '' ? NaN : Number(s);
+    if (isNaN(v)) {
+      if (alt) punkte.push([t, null]);
+      alt = null;
+      continue;
+    }
+    if (alt && t > alt.t) {
+      const dauer = ruhe(t) ? MINUTE : t - alt.t;
+      // Kleinerer Stand: Der Zaehler des Switches hat neu begonnen
+      punkte.push([t, v < alt.v ? null : (v - alt.v) * faktor * 8000 / dauer]);
+    }
+    alt = { t, v };
+  }
+  if (alt) ruhe(jetzt);
+  return punkte;
+}
+
 class CudyStatisticsCard extends HTMLElement {
   setConfig(config) {
     this._config = config;
@@ -108,6 +145,8 @@ class CudyStatisticsCard extends HTMLElement {
   disconnectedCallback() {
     this._groesse?.disconnect();
     clearInterval(this._uhr);
+    this._abmelden();
+    this._schluessel = null;
   }
 
   get _T() { return (this._hass.language || '').startsWith('de') ? TEXTE.de : TEXTE.en; }
@@ -164,19 +203,22 @@ class CudyStatisticsCard extends HTMLElement {
     this._hole();
   }
 
-  // Statistik des gewaehlten Ports; daten = { tag, woche, monat }, je Richtung [[Beginn in ms, Wert in MB], ...]
+  // Statistik des gewaehlten Ports; daten = { woche, monat }, je Richtung [[Beginn in ms, Wert in MB], ...]
   async _hole() {
     const { switch: geraet, port } = auswahl;
     const sensoren = (this._sensoren || []).filter(s => s.geraet === geraet && s.port === port && !s.aus);
     const schluessel = `${geraet}/${port}/${sensoren.map(s => s.id)}`;
-    if (schluessel !== this._schluessel) this._daten = null;
+    const neu = schluessel !== this._schluessel;
     this._schluessel = schluessel;
     this._aktiv = sensoren.length > 0;
+    if (neu) {
+      this._daten = null;
+      this._abmelden();
+      if (this._aktiv) this._abonniere(sensoren);
+    }
     if (!this._aktiv) return this._diagramme();
-    const jetzt = Date.now(), heute = this._mitternacht(jetzt);
-    const bereiche = {
-      tag: ['5minute', jetzt - 24 * STUNDE], woche: ['hour', this._mitternacht(heute, -6)], monat: ['day', this._mitternacht(heute, -29)],
-    };
+    const heute = this._mitternacht(Date.now());
+    const bereiche = { woche: ['hour', this._mitternacht(heute, -6)], monat: ['day', this._mitternacht(heute, -29)] };
     if (!this._daten) this._diagramme();
     try {
       const antworten = await Promise.all(Object.values(bereiche).map(([period, von]) => this._hass.callWS({
@@ -184,7 +226,7 @@ class CudyStatisticsCard extends HTMLElement {
         statistic_ids: sensoren.map(s => s.id), units: { information: 'MB' },
       })));
       if (schluessel !== this._schluessel) return;
-      this._daten = { jetzt };
+      this._daten = {};
       Object.entries(bereiche).forEach(([name, [, von]], i) => {
         this._daten[name] = { von };
         for (const s of sensoren) this._daten[name][s.richtung] = (antworten[i][s.id] || []).filter(w => w.change != null).map(w => [w.start, w.change]);
@@ -195,6 +237,45 @@ class CudyStatisticsCard extends HTMLElement {
       this._fehler = err.message || String(err);
     }
     this._diagramme();
+  }
+
+  // Verlauf der letzten 24 Stunden; danach meldet Home Assistant jede neue Messung von selbst
+  _abonniere(sensoren) {
+    const abo = this._abo = { sensoren, verlauf: null };
+    abo.ende = this._hass.connection.subscribeMessage(({ states }) => {
+      if (abo !== this._abo) return;
+      abo.verlauf ??= {};
+      for (const [id, neu] of Object.entries(states)) {
+        // Nach einem Verbindungsabbruch kommt der ganze Verlauf noch einmal
+        if (neu.length) abo.verlauf[id] = [...(abo.verlauf[id] || []).filter(z => z.lu < neu[0].lu), ...neu];
+      }
+      this._diagramme();
+    }, {
+      type: 'history/stream', start_time: new Date(Date.now() - 24 * STUNDE).toISOString(), entity_ids: sensoren.map(s => s.id),
+      minimal_response: true, no_attributes: true, significant_changes_only: false,
+    });
+    abo.ende.catch(err => {
+      if (abo !== this._abo) return;
+      abo.fehler = err.message || String(err);
+      this._diagramme();
+    });
+  }
+
+  _abmelden() {
+    this._abo?.ende.then(ende => ende()).catch(() => {});
+    this._abo = null;
+  }
+
+  _tag(jetzt) {
+    const von = jetzt - 24 * STUNDE, tag = { von };
+    for (const s of this._abo.sensoren) {
+      const verlauf = this._abo.verlauf[s.id] || [];
+      // Was aelter ist, faellt weg, bis auf den letzten Stand vor Beginn
+      const ab = verlauf.findLastIndex(z => z.lu * 1000 <= von);
+      if (ab > 0) verlauf.splice(0, ab);
+      tag[s.richtung] = durchsatz(verlauf, von, jetzt, inMB(this._hass.states[s.id]?.attributes.unit_of_measurement));
+    }
+    return tag;
   }
 
   // Schaltet alle Mengen-Sensoren ein, die nur ab Werk aus sind; Home Assistant laedt die Integration danach selbst neu
@@ -278,28 +359,29 @@ class CudyStatisticsCard extends HTMLElement {
 
   _diagramme() {
     if (!this._breite || !this._switche?.length) return;
-    const T = this._T, daten = this._daten, richtungen = Object.values(RICHTUNG);
+    const T = this._T, richtungen = Object.values(RICHTUNG), jetzt = Date.now();
+    const daten = this._daten && this._abo?.verlauf ? { ...this._daten, jetzt, tag: this._tag(jetzt) } : null;
     this._kurven = [];
     // Gilt eine Meldung fuer alle Diagramme, steht sie nur einmal da
-    const allen = this._fehler ? `${T.fehler}: ${this._fehler}` : !this._sensoren || (this._aktiv && !daten) ? T.laden : !this._aktiv ? T.portAus
+    const fehler = this._fehler || this._abo?.fehler;
+    const allen = fehler ? `${T.fehler}: ${fehler}` : !this._sensoren || (this._aktiv && !daten) ? T.laden : !this._aktiv ? T.portAus
       : BEREICHE.some(b => richtungen.some(r => daten[b][r]?.length)) ? null : T.warten;
     const kasten = (bereich, richtung) => {
       const werte = daten[bereich][richtung];
       return `<div class="diagramm"><div class="art"><i style="background:var(--${richtung})"></i>${T[richtung]}<span>${T[bereich]}</span></div>`
-        + (werte?.length ? this._kurve(bereich, richtung, werte) : `<div class="ohneDaten">${T.keineDaten}</div>`) + '</div>';
+        + (werte?.some(p => p[1] != null) ? this._kurve(daten, bereich, richtung, werte) : `<div class="ohneDaten">${T.keineDaten}</div>`) + '</div>';
     };
     this._e('#diagramme').innerHTML = allen ? `<div class="diagramm allen">${sicher(allen)}</div>` : BEREICHE.flatMap(b => richtungen.map(r => kasten(b, r))).join('');
   }
 
   // Ein Diagramm als SVG: der Tag als Linie, Woche und Monat als Balken
-  _kurve(bereich, richtung, werte) {
-    const { von } = this._daten[bereich], heute = this._mitternacht(this._daten.jetzt), linie = bereich === 'tag';
-    const bis = linie ? this._daten.jetzt : this._mitternacht(heute, 1);
+  _kurve(daten, bereich, richtung, werte) {
+    const { von } = daten[bereich], heute = this._mitternacht(daten.jetzt), linie = bereich === 'tag';
+    const bis = linie ? daten.jetzt : this._mitternacht(heute, 1);
     // Innenbreite: eine oder zwei Spalten, abzueglich 12 px Luecke, 28 px Innenabstand und 2 px Rahmen je Kasten
     const breite = (this._breite < 600 ? this._breite : (this._breite - 12) / 2) - 30;
-    // MB in 5 Minuten zu Mbit/s
-    const punkte = linie ? werte.map(([t, v]) => [t, v * 8 / 300]) : werte;
-    const max = Math.max(...punkte.map(p => p[1]));
+    const punkte = werte.filter(p => p[1] != null);
+    const max = punkte.reduce((m, p) => Math.max(m, p[1]), 0);
     const [einheit, faktor] = (linie ? einheitRate : einheitMenge)(max || 1);
     const ende = max > 0 ? rund(max * faktor) : 1;
     const x = t => LINKS + (t - von) / (bis - von) * (breite - LINKS - RECHTS);
@@ -324,15 +406,11 @@ class CudyStatisticsCard extends HTMLElement {
     const farbe = `var(--${richtung})`;
     if (linie) {
       // Fehlt eine Messung, bleibt eine Luecke
-      const stuecke = [];
-      for (const p of punkte) {
-        const letztes = stuecke.at(-1);
-        if (letztes && p[0] - letztes.at(-1)[0] < TAKT * 1.5) letztes.push(p);
-        else stuecke.push([p]);
-      }
-      for (const s of stuecke) {
+      const stuecke = [[]];
+      for (const p of werte) p[1] == null ? stuecke.push([]) : stuecke.at(-1).push(p);
+      for (const s of stuecke.filter(x => x.length)) {
         const zug = 'M' + s.map(([t, v]) => `${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join('L') + (s.length > 1 ? '' : 'h1');
-        svg += `<path d="${zug}V${boden}H${x(s[0][0]).toFixed(1)}Z" style="fill:${farbe}" opacity=".12"/><path d="${zug}" fill="none" style="stroke:${farbe}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+        svg += `<path d="${zug}V${boden}H${x(s[0][0]).toFixed(1)}Z" style="fill:${farbe}" opacity=".12"/><path d="${zug}" fill="none" style="stroke:${farbe}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>`;
       }
     } else {
       const dauer = bereich === 'woche' ? STUNDE : 24 * STUNDE, luecke = bereich === 'woche' ? 0.6 : 3;
