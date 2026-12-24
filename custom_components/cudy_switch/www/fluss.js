@@ -1,8 +1,8 @@
 // Datenfluss auf den Leitungen der Topologie-Karte.
 //
-// Eine Leitung ist { weg, breite, down, up, kind, eltern }: weg = SVG-Pfad vom Eltern- zum Kindkasten,
+// Eine Leitung ist { weg, breite, down, up, groesse, kind, eltern }: weg = SVG-Pfad vom Eltern- zum Kindkasten,
 // breite = Strichdicke in px, down/up = Durchsatz in Mbit/s zum Kind hin und zurueck,
-// kind/eltern = Elemente, die bei "pulses" aufleuchten (eltern darf null sein).
+// groesse = Massstab der Animation (1 = normal), kind/eltern = Elemente, die bei "pulses" aufleuchten, oder null.
 
 // Werte der Einstellung "animation"; true und false stammen aus Version 0.7.0
 export const ARTEN = ['dashes', 'comets', 'stream', 'pulses', 'off'];
@@ -71,13 +71,13 @@ function schein(c, [x, y], radius, farbe) {
   c.fill();
 }
 
-// Je Art: zeichnet eine Richtung einer Leitung. f = { spur, n (Laenge in px), st (Stufe), s (gelaufene px), farbe, ab, treffer }
+// Je Art: zeichnet eine Richtung einer Leitung. f = { spur, n (Laenge in px), st (Stufe), g (Massstab), s (gelaufene px), farbe, ab, treffer }
 const MALER = {
   // Leuchtpunkte mit Schweif; Anzahl, Groesse und Tempo wachsen
   comets(c, f, dunkel) {
-    const { spur, n, st, s, farbe } = f, schweif = 22 + 62 * st, r = 1.8 + 2.6 * st, runde = n + schweif;
+    const { spur, n, st, g, s, farbe } = f, schweif = (22 + 62 * st) * g, r = (1.8 + 2.6 * st) * g, runde = n + schweif;
     // Auf langen Leitungen entsprechend mehr, damit die Dichte ueberall dasselbe bedeutet
-    const anzahl = Math.max(1, Math.round((1 + 5 * st) * n / 130));
+    const anzahl = Math.max(1, Math.round((1 + 5 * st) * n / (130 * g)));
     for (let i = 0; i < anzahl; i++) {
       const kopf = (s + i * runde / anzahl) % runde, ort = x => f.ab ? x : n - x;
       const enden = [ort(Math.max(0, kopf - schweif)), ort(Math.min(n, kopf))].sort((a, b) => a - b);
@@ -93,8 +93,8 @@ const MALER = {
     }
   },
   // Die Leitung leuchtet in Wellen
-  stream(c, { spur, n, st, s, farbe, ab }, dunkel) {
-    const breite = 2 + 4.5 * st, welle = 64;
+  stream(c, { spur, n, st, g, s, farbe, ab }, dunkel) {
+    const breite = (2 + 4.5 * st) * g, welle = 64 * g;
     const hell = x => {
       const h = ((((ab ? x : n - x) - s) % welle + welle) % welle) / welle;
       return h < 0.85 ? (h / 0.85) ** 2.4 : (1 - h) / 0.15;
@@ -104,7 +104,7 @@ const MALER = {
   },
   // Einzelne Stoesse; am Ziel leuchtet der Kasten auf
   pulses(c, f) {
-    const { spur, n, st, s, farbe } = f, abstand = 330 - 250 * st, r = 5 + 5 * st, laenge = 9 + 9 * st;
+    const { spur, n, st, g, s, farbe } = f, abstand = (330 - 250 * st) * g, r = (5 + 5 * st) * g, laenge = (9 + 9 * st) * g;
     for (let p = s % abstand; p < n + f.ds; p += abstand) {
       if (p >= n) { f.treffer(0.55 + 0.45 * st); continue; }
       const x = f.ab ? p : n - p;
@@ -132,12 +132,12 @@ export class Fluss {
     if (art === 'off') return;
     const farben = FARBEN[dunkel ? 'dunkel' : 'hell'], bahnen = [];
     leitungen.forEach((l, i) => {
-      const seite = art === 'stream' ? 0.22 * l.breite : l.breite / 2 + (art === 'dashes' ? 3.5 : 2.5);
+      const seite = art === 'stream' ? 0.22 * l.breite : l.breite / 2 + (art === 'dashes' ? 3.5 : 2.5) * l.groesse;
       for (const [name, rate, d, ziel] of [['ab', l.down, seite, l.kind], ['auf', l.up, -seite, l.eltern]]) {
         if (!fliesst(rate)) continue;
         const spur = spurVon(l.weg, d), st = stufe(rate);
         bahnen.push({
-          schluessel: `${i}${name}`, name, ab: name === 'ab', spur, n: (spur.length - 1) * SCHRITT, st, tempo: TEMPO[art](st), farbe: farben[name],
+          schluessel: `${i}${name}`, name, ab: name === 'ab', spur, n: (spur.length - 1) * SCHRITT, st, g: l.groesse, tempo: TEMPO[art](st) * l.groesse, farbe: farben[name],
           treffer: kraft => { if (ziel) this._glut.set(ziel, { ...this._glut.get(ziel), [name]: kraft }); },
         });
       }
@@ -162,13 +162,15 @@ export class Fluss {
   }
 
   _striche(svg, bahnen) {
-    for (const { spur, ab, name, tempo } of bahnen) {
+    for (const { spur, ab, name, tempo, g } of bahnen) {
       const strich = document.createElementNS(NS, 'path');
       strich.setAttribute('class', `fluss ${name}`);
       strich.setAttribute('d', `M${(ab ? spur : [...spur].reverse()).map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}`);
+      strich.setAttribute('stroke-width', 3.5 * g);
+      strich.setAttribute('stroke-dasharray', `${8 * g} ${(STRICHE - 8) * g}`);
       svg.append(strich);
       // Fester Startpunkt: Beim Neuzeichnen jede Minute laeuft eine unveraenderte Leitung ohne Sprung weiter
-      strich.animate({ strokeDashoffset: [STRICHE, 0] }, { duration: STRICHE / tempo * 1000, iterations: Infinity }).startTime = 0;
+      strich.animate({ strokeDashoffset: [STRICHE * g, 0] }, { duration: STRICHE * g / tempo * 1000, iterations: Infinity }).startTime = 0;
     }
   }
 

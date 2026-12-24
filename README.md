@@ -78,7 +78,7 @@ animation: dashes             # dashes, comets, stream, pulses or off
 ```
 
 - **Lines** show the ports at both ends and the current throughput, ↓ towards the devices. If there is not enough room for the diagram, the boxes are stacked.
-- **Data flow:** blue runs towards the devices, orange back, faster with more throughput (logarithmic). It follows the values read every minute. Choose the animation in the card editor; none is shown if your device is set to reduce motion:
+- **Data flow:** blue runs towards the devices, orange back, faster with more throughput (logarithmic). Inside the switch boxes a short line shows it for each port. It follows the values read every minute. Choose the animation in the card editor; none is shown if your device is set to reduce motion:
   - **Dashes** (default): short dashes beside the lines.
   - **Comets:** glowing dots with a tail, more and larger ones with more throughput.
   - **Light stream:** the line itself glows and flows, wider and brighter with more throughput.
@@ -208,7 +208,7 @@ animation: dashes             # dashes, comets, stream, pulses oder off
 ```
 
 - **Linien** zeigen die Ports an beiden Enden und den aktuellen Durchsatz, ↓ zu den Geräten hin. Reicht der Platz für das Diagramm nicht, stehen die Kästen untereinander.
-- **Datenfluss:** Blau läuft zu den Geräten hin, Orange zurück, bei mehr Durchsatz schneller (logarithmisch). Grundlage sind die Werte, die jede Minute gelesen werden. Die Animation wählst du im Karteneditor; soll dein Gerät Bewegung reduzieren, erscheint keine:
+- **Datenfluss:** Blau läuft zu den Geräten hin, Orange zurück, bei mehr Durchsatz schneller (logarithmisch). In den Switch-Kästen zeigt ihn eine kurze Leitung je Port. Grundlage sind die Werte, die jede Minute gelesen werden. Die Animation wählst du im Karteneditor; soll dein Gerät Bewegung reduzieren, erscheint keine:
   - **Striche** (Vorgabe): kurze Striche neben den Linien.
   - **Kometen:** Leuchtpunkte mit Schweif, bei mehr Durchsatz mehr und größere.
   - **Lichtstrom:** Die Leitung selbst leuchtet und strömt, bei mehr Durchsatz dicker und heller.
