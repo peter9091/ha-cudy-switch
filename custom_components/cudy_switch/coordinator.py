@@ -26,6 +26,7 @@ from .api import (
     direkte_nachbarn,
     fritz_name,
     gegenports,
+    ist_port_mac,
     mac_kurz,
     mac_lesbar,
     nur_mac,
@@ -130,7 +131,7 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
     info: Abfrage
     namen: dict[str, tuple[str, bool] | None]
 
-    def __init__(self, hass: HomeAssistant, entry: CudyConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: CudyConfigEntry, anzahl_ports: int) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -141,6 +142,7 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
         self._client = CudyClient(
             entry.data[CONF_HOST], entry.data[CONF_PASSWORD], entry.data.get(CONF_USERNAME, "")
         )
+        self.anzahl_ports = anzahl_ports
 
     def _abfragen(self) -> tuple[Abfrage, dict[str, tuple[str, bool] | None]]:
         info = self._client.lesen()
@@ -201,12 +203,21 @@ class CudyCoordinator(DataUpdateCoordinator[dict[int, dict]]):
             and getattr(e, "runtime_data", None)
         ]
 
+    def tabelle(self, namen: dict[str, tuple[str, bool]]) -> dict[int, list[str]]:
+        """MACs je Port ohne die Port-MACs der Switche; benannte MACs bleiben immer stehen."""
+        switche = {c.info.mac: c.anzahl_ports for c in (self, *self._andere())}
+        ports = {
+            port: [m for m in macs if not (nur_mac(namen[m][0], m) and ist_port_mac(m, switche))]
+            for port, macs in self.info.ports.items()
+        }
+        return {port: macs for port, macs in ports.items() if macs}
+
     def beschreiben(self) -> dict[int, dict]:
         """Benennt die Ports; braucht fuer Uplinks die Tabellen der anderen Switche."""
         namen = self.benennen()
-        tabellen = {c.info.mac: c.info.ports for c in self._andere()}
+        tabellen = {c.info.mac: c.tabelle(c.benennen()) for c in self._andere()}
         ports = {}
-        for port, macs in self.info.ports.items():
+        for port, macs in self.tabelle(namen).items():
             nachbarn = direkte_nachbarn(self.info.mac, macs, tabellen)
             zwischen = dazwischen(self.info.mac, macs, nachbarn, tabellen)
             ports[port] = beschreibe(

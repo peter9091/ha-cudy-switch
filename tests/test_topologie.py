@@ -147,6 +147,25 @@ def test_standard_gateway_ohne_linux(tmp_path: Path) -> None:
     assert standard_gateway(tmp_path) is None
 
 
+async def test_port_mac_erscheint_nicht_am_router(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Nur A, das unter B haengt, sieht die Port-MAC von B (Haupt-MAC + 5) an seinem Uplink."""
+    assert await async_setup_component(hass, "websocket_api", {})
+    registrieren(hass)
+    client = await hass_ws_client(hass)
+    await _einrichten(
+        hass, {A: {2: [PC], 8: [B, "0200000000b6", ROUTER]}, B: {5: [A, PC], 7: [ROUTER]}}
+    )
+    await client.send_json_auto_id({"type": "cudy_switch/topology", "router": ROUTER})
+    antwort = (await client.receive_json())["result"]
+    assert _kurz(antwort["tree"]) == (
+        "Router", None, None, [], [("Switch B", None, 7, [], [("Switch A", 5, 8, ["PC"], [])])],
+    )
+    assert set(antwort["device_ids"]) == {A, B}
+    assert "deprecated" not in caplog.text
+
+
 async def test_websocket(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
     for name, mac, ziel, art in (("Garten", FUNK, "Router", "WLAN"), ("Kamera", KAMERA, "Garten", "WLAN")):
         hass.states.async_set(

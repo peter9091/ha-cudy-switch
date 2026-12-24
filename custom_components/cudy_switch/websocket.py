@@ -23,10 +23,12 @@ def registrieren(hass: HomeAssistant) -> None:
 
 def _netz(hass: HomeAssistant, switche: list[CudyCoordinator]) -> Netz:
     """Fasst Tabellen und Namen aller Switche und die Angaben der device_tracker zusammen."""
-    netz = Netz({c.info.mac: c.info.ports for c in switche}, {})
+    netz = Netz({}, {})
     aliase: dict[str, str] = {}
     for c in switche:
-        for mac, (name, _) in c.benennen().items():
+        namen = c.benennen()
+        netz.tabellen[c.info.mac] = c.tabelle(namen)
+        for mac, (name, _) in namen.items():
             if mac not in netz.namen or nur_mac(netz.namen[mac], mac):
                 netz.namen[mac] = name
         for mac, fritz in c.namen.items():
@@ -74,7 +76,9 @@ async def ws_topologie(
     baum = topologie(netz, gewaehlt or (gateway[1] if gateway else None))
     register = dr.async_get(hass)
     geraete = {
-        mac: g.id for mac in netz.tabellen if (g := register.async_get_device({(DOMAIN, mac)}))
+        c.info.mac: g.id
+        for c in switche
+        if (g := register.async_get_device_by_identifier((DOMAIN, c.info.mac), c.config_entry.entry_id))
     }
     verbindung.send_result(
         nachricht["id"],
