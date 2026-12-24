@@ -40,7 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool
     """Richtet einen Switch ein."""
     messung = MessCoordinator(hass, entry)
     await messung.async_config_entry_first_refresh()
-    geraete = CudyCoordinator(hass, entry)
+    geraete = CudyCoordinator(hass, entry, len(messung.data.link))
     await geraete.async_config_entry_first_refresh()
     entry.runtime_data = CudyDaten(geraete, messung)
 

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
 
-from custom_components.cudy_switch.api import Abfrage, Geraet, Messwerte
+from custom_components.cudy_switch.api import Abfrage, Geraet, Messwerte, ist_port_mac
 from homeassistant.core import HomeAssistant, State
 
 A, B, C = "0200000000a1", "0200000000b1", "0200000000c1"
@@ -100,6 +100,34 @@ async def test_ohne_switch_kein_uplink(hass: HomeAssistant, macs: list[str]) -> 
     port = (await _einrichten(hass, {A: {1: macs}}))[A][1]
     assert port["uplinks"] == []
     assert port["count"] == len(macs)
+
+
+async def test_port_macs_gehoeren_zum_switch(hass: HomeAssistant) -> None:
+    """B meldet sich bei A auch als Haupt-MAC + 5; so eine MAC mit eigenem Namen bleibt stehen."""
+    port_mac, benannt = "0200000000b6", "0200000000b7"
+    with patch.dict(NAMEN, {benannt: "Kamera"}):
+        switche = await _einrichten(
+            hass, {A: {1: [B, port_mac, benannt, PC]}, B: {5: [A], 6: [TV]}}
+        )
+    assert switche[A][1]["devices"] == ["Kamera", "PC", "Switch B"]
+    assert switche[A][1]["count"] == 3
+    assert switche[A][1]["uplinks"] == [{"device": "Switch B", "port": 5}]
+
+
+@pytest.mark.parametrize(
+    ("mac", "erwartet"),
+    [
+        ("0200000000b0", False),
+        (B, False),
+        ("0200000000b2", True),
+        ("0200000000b9", True),
+        ("0200000000ba", False),
+        # Haupt-MAC eines zweiten Switches im Bereich des ersten
+        ("0200000000b4", False),
+    ],
+)
+def test_bereich_der_port_macs(mac: str, erwartet: bool) -> None:
+    assert ist_port_mac(mac, {B: 8, "0200000000b4": 1}) is erwartet
 
 
 async def test_letzter_uplink_bleibt_nach_neustart(hass: HomeAssistant) -> None:

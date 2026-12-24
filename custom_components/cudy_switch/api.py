@@ -226,6 +226,17 @@ def fritz_name(fritzbox: str, mac: str) -> tuple[str, bool] | None:
     return html.unescape(name[1]), "<NewInterfaceType>802.11" not in text
 
 
+def ist_port_mac(mac: str, switche: dict[str, int]) -> bool:
+    """Ob ein Switch die MAC fuer einen seiner Ports nutzt: Haupt-MAC + Portnummer.
+
+    switche nennt je Haupt-MAC die Anzahl der Ports. Das Muster ist an Geraeten beobachtet, nicht
+    dokumentiert.
+    """
+    return mac not in switche and any(
+        1 <= int(mac, 16) - int(haupt, 16) <= ports for haupt, ports in switche.items()
+    )
+
+
 def direkte_nachbarn(eigene: str, macs: list[str], tabellen: dict[str, dict]) -> list[str]:
     """Findet unter mehreren Cudy-Switchen hinter einem Port den direkt angeschlossenen.
 
