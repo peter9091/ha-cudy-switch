@@ -1,6 +1,7 @@
 """Cudy-Switch: Geraete je Port, Portwerte und drei Dashboard-Karten."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -36,6 +37,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
+def _bei_neuem_link(hass: HomeAssistant, entry: CudyConfigEntry) -> Callable[[], None]:
+    """Liest die Geraete neu, wenn ein Port Link bekommt, statt erst bei der naechsten Abfrage.
+
+    Eine Messung spaeter, damit das Geraet schon gesendet hat und in der MAC-Tabelle steht.
+    """
+    messung, geraete = entry.runtime_data.messung, entry.runtime_data.geraete
+
+    def aktive() -> set[int]:
+        return {port for port, link in enumerate(messung.data.link, 1) if link}
+
+    bisher, neu = aktive(), set()
+
+    @callback
+    def pruefen() -> None:
+        nonlocal bisher, neu
+        if not messung.last_update_success:
+            return
+        jetzt = aktive()
+        if neu & jetzt:
+            entry.async_create_task(hass, geraete.async_request_refresh())
+        bisher, neu = jetzt, jetzt - bisher
+
+    return pruefen
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool:
     """Richtet einen Switch ein."""
     messung = MessCoordinator(hass, entry)
@@ -58,6 +84,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CudyConfigEntry) -> bool
     @callback
     def gestartet(_: HomeAssistant) -> None:
         geraete.neu_beschreiben()
+
+    entry.async_on_unload(messung.async_add_listener(_bei_neuem_link(hass, entry)))
 
     # Beim Start von Home Assistant fehlen die device_tracker anderer Integrationen oft noch
     entry.async_on_unload(async_at_started(hass, gestartet))
