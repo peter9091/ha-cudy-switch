@@ -1,19 +1,22 @@
 // Karte "Cudy Topologie": Router, Switche und Access Points als Baum mit Durchsatz je Leitung.
 // Der Baum kommt per WebSocket (cudy_switch/topology), die Portwerte aus den Uebersichtssensoren.
-// Einstellungen im Karteneditor: title, router (MAC, falls die Erkennung nicht passt) und animation (Vorgabe an).
+// Einstellungen im Karteneditor: title, router (MAC, falls die Erkennung nicht passt) und animation (dashes, comets, stream, pulses oder off).
 import { anmelden, led, neben, sicher } from './basis.js';
+import { ARTEN, artVon, Fluss, leitungsStil, RAND, VORGABE } from './fluss.js';
 
 const TEXTE = {
   de: {
     netz: 'Netzwerk', titel: 'Titel (optional)', router: 'Router (leer = automatisch erkennen)', gateway: 'Standard-Gateway', switche: n => n === 1 ? '1 Switch' : `${n} Switche`,
     geraete: n => n === 1 ? '1 Gerät' : `${n} Geräte`, ports: (n, a) => `${n} Ports · ${a} aktiv`, weitere: n => `+${n} weitere`, offline: 'nicht erreichbar',
-    kabel: 'Kabel, dicker = mehr Durchsatz', wlan: 'WLAN', fluss: 'Datenfluss, schneller = mehr Durchsatz', animation: 'Datenfluss animieren', leer: 'Noch kein Cudy-Switch ausgelesen.', fehler: 'Topologie nicht verfügbar',
+    kabel: 'Kabel, dicker = mehr Durchsatz', wlan: 'WLAN', fluss: 'Datenfluss, schneller = mehr Durchsatz', animation: 'Animation des Datenflusses',
+    arten: { dashes: 'Striche', comets: 'Kometen', stream: 'Lichtstrom', pulses: 'Pulse', off: 'Aus' }, leer: 'Noch kein Cudy-Switch ausgelesen.', fehler: 'Topologie nicht verfügbar',
     ohneRouter: 'Router nicht erkannt. Du kannst ihn im Karteneditor auswählen.',
   },
   en: {
     netz: 'Network', titel: 'Title (optional)', router: 'Router (empty = detect automatically)', gateway: 'Default gateway', switche: n => n === 1 ? '1 switch' : `${n} switches`,
     geraete: n => n === 1 ? '1 device' : `${n} devices`, ports: (n, a) => `${n} ports · ${a} active`, weitere: n => `+${n} more`, offline: 'not reachable',
-    kabel: 'Cable, thicker = more throughput', wlan: 'Wi-Fi', fluss: 'Data flow, faster = more throughput', animation: 'Animate the data flow', leer: 'No Cudy switch has been read yet.', fehler: 'Topology not available',
+    kabel: 'Cable, thicker = more throughput', wlan: 'Wi-Fi', fluss: 'Data flow, faster = more throughput', animation: 'Data flow animation',
+    arten: { dashes: 'Dashes', comets: 'Comets', stream: 'Light stream', pulses: 'Pulses', off: 'Off' }, leer: 'No Cudy switch has been read yet.', fehler: 'Topology not available',
     ohneRouter: 'Router not detected. You can select it in the card editor.',
   },
 };
@@ -29,20 +32,21 @@ const LUECKE = 22, HOEHE = 104, HOEHE_SCHMAL = 42, EINZUG = 22;
 const HOECHSTENS = 5;
 // Strichdicke einer Leitung: 2 px in Ruhe, 8 px bei 1 Gbit/s, dazwischen logarithmisch
 const staerke = w => Math.min(8, 2 + 2 * Math.log10(1 + (w?.down || 0) + (w?.up || 0)));
-// Datenfluss: Abstand der Striche in px und ihr Tempo in px/s zu einem Durchsatz in Mbit/s.
-// Logarithmisch, sonst waere unter 100 Mbit/s kaum Bewegung zu sehen: 0,01 -> 19, 1 -> 62, 10 -> 105, 1000 -> 195
-const ABSTAND = 36;
-const tempo = rate => 15 + 45 * Math.log10(1 + 10 * rate);
 
 const STIL = `
   :host { display: block; --ab: #257de0; --auf: #f47230; }
   ha-card { padding: 16px 20px; color: var(--primary-text-color); font-size: 13px; line-height: 18px;
-    --akzent: 3,169,244; --leitung: color-mix(in srgb, rgb(var(--akzent)) 35%, #9aa8b4); }
+    --akzent: 3,169,244; --leitung: color-mix(in srgb, rgb(var(--akzent)) 35%, #9aa8b4);
+    --matt: color-mix(in srgb, #8fa3b3 40%, var(--card-background-color, #fff)); }
   .kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; margin-bottom: 12px; }
   .titel { font-size: 20px; line-height: 28px; font-weight: 500; }
   .kopf span, .legende, .hinweis { color: var(--secondary-text-color); }
   .baum { position: relative; }
   .baum > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .baum > canvas { position: absolute; top: 0; left: -${RAND}px; width: calc(100% + ${2 * RAND}px); height: 100%; pointer-events: none; }
+  .pulses .kasten::before, .pulses .kasten::after { content: ''; position: absolute; inset: -1px; border-radius: 12px; pointer-events: none;
+    box-shadow: 0 0 0 2px var(--ab), 0 0 20px 4px var(--ab); opacity: var(--glut-ab, 0); }
+  .pulses .kasten::after { box-shadow: 0 0 0 2px var(--auf), 0 0 20px 4px var(--auf); opacity: var(--glut-auf, 0); }
   .kasten { position: absolute; box-sizing: border-box; border: 1px solid var(--divider-color); border-radius: 12px;
     background: var(--card-background-color, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.09); }
   .kasten.router { border-color: rgba(var(--akzent),.6); }
@@ -66,11 +70,14 @@ const STIL = `
   .port { padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 500; background: rgb(var(--akzent)); color: #06202e; }
   .rate { display: flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--divider-color); border-radius: 12px; font-size: 12px; line-height: 17px;
     background: var(--card-background-color, #fff); font-variant-numeric: tabular-nums; }
+  .rate div { line-height: 15px; }
+  .rate.links { transform: translate(-100%, -50%); }
+  .rate.rechts { transform: translate(0, -50%); }
   .rate i { font-style: normal; color: var(--secondary-text-color); }
   .rate .ab, .ab { color: var(--ab); }
   .rate .auf, .auf { color: var(--auf); }
-  .fluss { fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 ${ABSTAND - 8}; }
-  @media (prefers-reduced-motion: reduce) { .fluss, .legende .bewegt { display: none; } }
+  .fluss { fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 28; }
+  @media (prefers-reduced-motion: reduce) { .fluss, canvas, .legende .bewegt { display: none; } }
   .legende { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 18px; font-size: 12px; }
   .legende div { display: flex; align-items: center; gap: 6px; }
   .hinweis { margin-top: 8px; font-size: 12px; }
@@ -118,14 +125,24 @@ class CudyTopologyCard extends HTMLElement {
       this._details = this.shadowRoot.getElementById('details');
       this.shadowRoot.addEventListener('click', e => this._klick(e));
       this._groesse = new ResizeObserver(() => this._setze());
+      this._fluss = new Fluss();
     }
     if (neu) this._stand = null;
     this._werte = null;
     if (this._hass) this.hass = this._hass;
   }
 
-  connectedCallback() { if (this._inhalt) this._groesse.observe(this._inhalt); }
-  disconnectedCallback() { this._groesse?.disconnect(); }
+  connectedCallback() {
+    if (!this._inhalt) return;
+    this._groesse.observe(this._inhalt);
+    // Nach dem Trennen steht die Animation still, bis neu gezeichnet wird
+    this._breite = null;
+    this._setze();
+  }
+  disconnectedCallback() {
+    this._groesse?.disconnect();
+    this._fluss?.halt();
+  }
 
   set hass(hass) {
     this._hass = hass;
@@ -207,6 +224,7 @@ class CudyTopologyCard extends HTMLElement {
     const T = texte(this._hass), baum = this._daten?.tree;
     const titel = `<div class="titel">${sicher(this._config.title || T.netz)}</div>`;
     if (this._fehler || !baum) {
+      this._fluss.halt();
       this._knoten = [];
       this._inhalt.innerHTML = `<div class="kopf">${titel}</div>${this._fehler ? `${T.fehler}: ${sicher(this._fehler)}` : T.leer}`;
       return;
@@ -216,10 +234,10 @@ class CudyTopologyCard extends HTMLElement {
     const geraete = this._knoten.reduce((n, k) => n + k.devices.length + (k.type !== 'switch' && k.mac ? 1 : 0), 0);
     const strich = muster => `<svg width="26" height="6"><path d="M0 3H26" style="stroke:var(--leitung)" stroke-width="3" ${muster}/></svg>`;
     this._inhalt.innerHTML = `<div class="kopf">${titel}<span>${T.switche(switche)} · ${T.geraete(geraete)}</span></div>`
-      + `<div class="baum"><svg></svg>${this._knoten.map((k, i) => this._kasten(k, i)).join('')}<div class="marken"></div></div>`
+      + `<div class="baum ${this._art()}"><svg></svg><canvas></canvas>${this._knoten.map((k, i) => this._kasten(k, i)).join('')}<div class="marken"></div></div>`
       + `<div class="legende"><div><i class="led" style="background:${led(1000)}"></i>≥ 1 Gbit/s</div><div><i class="led" style="background:${led(100)}"></i>10/100 Mbit/s</div>`
       + `<div>${strich('')}${T.kabel}</div>${this._knoten.some(k => k.wireless) ? `<div>${strich('stroke-dasharray="5 4"')}${T.wlan}</div>` : ''}`
-      + (this._bewegt() ? `<div class="bewegt"><b class="ab">↓</b><b class="auf">↑</b>${T.fluss}</div>` : '') + '</div>'
+      + (this._art() !== 'off' ? `<div class="bewegt"><b class="ab">↓</b><b class="auf">↑</b>${T.fluss}</div>` : '') + '</div>'
       + (baum.type === 'router' ? '' : `<div class="hinweis">${T.ohneRouter}</div>`);
     this._knoten.forEach((k, i) => { k.element = this._inhalt.querySelector(`[data-i="${i}"]`); });
     this._breite = null;
@@ -265,40 +283,22 @@ class CudyTopologyCard extends HTMLElement {
     const leitungen = knoten.slice(1).map(k => this._verbinde(k, schmal));
     baum.querySelector('svg').innerHTML = leitungen.map(l => l.pfad).join('');
     baum.querySelector('.marken').innerHTML = leitungen.map(l => l.marken).join('');
-    if (this._bewegt()) this._fliesse(baum.querySelector('svg'), leitungen);
+    this._fluss.zeige({
+      art: this._art(), svg: baum.querySelector('svg'), flaeche: baum.querySelector('canvas'), leitungen, dunkel: !!this._hass.themes?.darkMode,
+    });
   }
 
-  _bewegt() { return this._config.animation !== false; }
-
-  // Laesst kurze Striche neben den Leitungen laufen: links zum Geraet hin (down), rechts zurueck (up)
-  _fliesse(svg, leitungen) {
-    for (const { weg, down, up, dicke } of leitungen) {
-      const pfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      pfad.setAttribute('d', weg);
-      const laenge = pfad.getTotalLength(), n = Math.ceil(laenge / 6), seite = dicke / 2 + 3.5;
-      const punkte = Array.from({ length: n + 1 }, (_, j) => pfad.getPointAtLength(laenge * j / n));
-      const spur = versatz => punkte.map((p, j) => {
-        const a = punkte[Math.max(0, j - 1)], b = punkte[Math.min(n, j + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        return `${(p.x - (b.y - a.y) / l * versatz).toFixed(1)} ${(p.y + (b.x - a.x) / l * versatz).toFixed(1)}`;
-      });
-      for (const [art, rate, bahn] of [['ab', down, spur(seite)], ['auf', up, spur(-seite).reverse()]]) {
-        // Unter 0,005 zeigt die Karte 0,00 an, dann fliesst auch nichts
-        if (!(rate >= 0.005)) continue;
-        const fluss = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        fluss.setAttribute('class', `fluss ${art}`);
-        fluss.setAttribute('d', `M${bahn.join('L')}`);
-        svg.append(fluss);
-        // Fester Startpunkt: Beim Neuzeichnen jede Minute laeuft eine unveraenderte Leitung ohne Sprung weiter
-        fluss.animate({ strokeDashoffset: [ABSTAND, 0] }, { duration: ABSTAND / tempo(rate) * 1000, iterations: Infinity }).startTime = 0;
-      }
-    }
-  }
+  // Erlaubt das Geraet keine Bewegung, sieht die Karte aus wie ohne Animation
+  _art() { return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : artVon(this._config.animation); }
 
   _verbinde(k, schmal) {
     const T = texte(this._hass), p = k.parent, w = this._leitung(k);
-    const dicke = k.wireless ? 2.5 : staerke(w);
+    const art = this._art(), stil = l => leitungsStil(art, staerke(l));
+    // Ohne Messwert bleibt die Leitung, wie sie ohne Animation aussieht
+    const { breite, matt } = w ? stil(w) : { breite: k.wireless ? 2.5 : 2, matt: false };
     const unten = p.oben + p.h;
-    let d, x, y, ports, weg, fluss = [w];
+    let d, x, y, ports, weg, seite = '', fluss = [w];
+    const index = p.children.indexOf(k);
     const port = (nr, px, py) => nr ? `<div class="port" style="left:${px}px;top:${py}px">Port ${Number(nr)}</div>` : '';
     if (schmal) {
       const vx = p.links + 10, ky = k.oben + 28;
@@ -306,27 +306,31 @@ class CudyTopologyCard extends HTMLElement {
       d = `M${vx} ${unten}${bis}`;
       // Den gemeinsamen Strang teilen sich die Geschwister: Jedes zeigt das Stueck ab dem vorigen
       // Abzweig, mit der Summe aller, deren Daten dort noch durchlaufen
-      const i = p.children.indexOf(k);
-      weg = `M${vx} ${i ? p.children[i - 1].oben + 28 : unten}${bis}`;
-      fluss = p.children.slice(i).map(g => this._leitung(g));
+      weg = `M${vx} ${index ? p.children[index - 1].oben + 28 : unten}${bis}`;
+      fluss = p.children.slice(index).map(g => this._leitung(g));
       y = k.oben - HOEHE_SCHMAL / 2;
       const text = [k.parent_port, k.port].filter(Boolean).map(Number);
       ports = text.length ? `<div class="port" style="left:${k.links + 44}px;top:${y}px">${text.length > 1 ? text.join(' → ') : `Port ${text[0]}`}</div>` : '';
       x = k.links + (text.length ? 172 : 60);
     } else {
-      const ax = p.links + p.w * (p.children.indexOf(k) + 1) / (p.children.length + 1), m = (unten + k.oben) / 2;
+      const ax = p.links + p.w * (index + 1) / (p.children.length + 1), m = (unten + k.oben) / 2;
       d = `M${ax} ${unten}C${ax} ${m + 8} ${k.mitte} ${m - 22} ${k.mitte} ${k.oben}`;
-      x = k.mitte;
-      y = k.oben - 34;
+      // Neben der Leitung, auf der Seite, von der sie nicht kommt
+      seite = ax > k.mitte + 1 ? 'links' : 'rechts';
+      x = k.mitte + (seite === 'links' ? -14 : 14);
+      y = k.oben - 36;
       ports = port(k.parent_port, ax, unten) + port(k.port, k.mitte, k.oben);
     }
     const summiert = art => w ? fluss.reduce((s, l) => s + (l?.[art] || 0), 0) : 0;
-    const farbe = art => this._bewegt() ? ` class="${art}"` : '';
-    const rate = w ? `<i class="led" style="background:${led(w.speed) || 'transparent'}"></i><i${farbe('ab')}>↓</i>${this._zahl(w.down)}<i${farbe('auf')}>↑</i>${this._zahl(w.up)}<i>Mbit/s</i>` : k.wireless ? T.wlan : '';
+    const pfeil = (name, zeichen) => `<i${art === 'off' ? '' : ` class="${name}"`}>${zeichen}</i>`;
+    const hin = w && `${pfeil('ab', '↓')} ${this._zahl(w.down)}`, her = w && `${pfeil('auf', '↑')} ${this._zahl(w.up)}`;
+    const rate = w ? `<i class="led" style="background:${led(w.speed) || 'transparent'}"></i>${schmal ? `<span>${hin}</span><span>${her}</span>` : `<div>${hin}<br>${her}</div>`}<i>Mbit/s</i>` : k.wireless ? T.wlan : '';
     return {
-      pfad: `<path d="${d}" fill="none" style="stroke:var(--leitung)" stroke-linecap="round" stroke-width="${dicke.toFixed(1)}"${k.wireless ? ' stroke-dasharray="7 7"' : ''}/>`,
-      weg: weg || d, down: summiert('down'), up: summiert('up'), dicke: Math.max(...fluss.map(staerke)),
-      marken: ports + (rate ? `<div class="rate" style="left:${x}px;top:${y}px">${rate}</div>` : ''),
+      pfad: `<path d="${d}" fill="none" style="stroke:var(${matt ? '--matt' : '--leitung'})" stroke-linecap="round" stroke-width="${breite.toFixed(1)}"${k.wireless ? ' stroke-dasharray="7 7"' : ''}/>`,
+      weg: weg || d, down: summiert('down'), up: summiert('up'), breite: Math.max(...fluss.map(l => stil(l).breite)),
+      // Im gemeinsamen Strang erreicht nur das erste Stueck den Elternkasten
+      kind: k.element, eltern: schmal && index ? null : p.element,
+      marken: ports + (rate ? `<div class="rate ${seite}" style="left:${x}px;top:${y}px">${rate}</div>` : ''),
     };
   }
 
@@ -348,7 +352,7 @@ class CudyTopologyCard extends HTMLElement {
   static getConfigElement() { return document.createElement('cudy-topology-card-editor'); }
 }
 
-const VORGABEN = { animation: true };
+const VORGABEN = { animation: VORGABE };
 // Eigenes Element, weil die Auswahl des Routers erst per WebSocket kommt
 class CudyTopologyCardEditor extends HTMLElement {
   setConfig(config) { this._config = config; this._zeichne(); }
@@ -382,11 +386,11 @@ class CudyTopologyCardEditor extends HTMLElement {
       this._form.schema = [
         { name: 'title', selector: { text: {} } },
         { name: 'router', selector: { select: { mode: 'dropdown', custom_value: true, options: this._auswahl || [] } } },
-        { name: 'animation', selector: { boolean: {} } },
+        { name: 'animation', selector: { select: { mode: 'dropdown', options: ARTEN.map(value => ({ value, label: T.arten[value] })) } } },
       ];
     }
     this._form.hass = this._hass;
-    this._form.data = { ...VORGABEN, ...this._config };
+    this._form.data = { ...this._config, animation: artVon(this._config.animation) };
   }
 }
 

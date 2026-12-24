@@ -74,11 +74,16 @@ type: custom:cudy-topology-card
 # optional:
 title: Network
 router: "02:00:00:00:00:01"   # MAC address, only if the router is not detected
-animation: true               # false turns off the moving dashes
+animation: dashes             # dashes, comets, stream, pulses or off
 ```
 
 - **Lines** show the ports at both ends and the current throughput, ↓ towards the devices. If there is not enough room for the diagram, the boxes are stacked.
-- **Data flow:** dashes run along the lines, blue towards the devices and orange back, faster with more throughput (logarithmic). They follow the values read every minute. They can be turned off in the card editor and do not appear if your device is set to reduce motion.
+- **Data flow:** blue runs towards the devices, orange back, faster with more throughput (logarithmic). It follows the values read every minute. Choose the animation in the card editor; none is shown if your device is set to reduce motion:
+  - **Dashes** (default): short dashes beside the lines.
+  - **Comets:** glowing dots with a tail, more and larger ones with more throughput.
+  - **Light stream:** the line itself glows and flows, wider and brighter with more throughput.
+  - **Pulses:** single bursts, denser with more throughput; the box they reach lights up.
+  - **Off:** no animation.
 - **Router:** the default gateway of Home Assistant. If it is not detected, for example in Docker without host networking, select it in the card editor.
 - **Access points and repeaters:** with `device_tracker` entities that have a `connected_to` attribute, as provided by FRITZ!Box Tools, devices are assigned to their access point, and repeaters connected by Wi-Fi get a dashed line. Without them, the card shows the devices behind a port as one group.
 - **MAC addresses of the switches themselves:** Cudy switches also send from the addresses directly after their own one, main address + port number. For all switches you have added, the integration does not count these as devices, unless they have a name. This is an observation, not documented by Cudy.
@@ -199,11 +204,16 @@ type: custom:cudy-topology-card
 # freiwillig:
 title: Netzwerk
 router: "02:00:00:00:00:01"   # MAC-Adresse, nur falls der Router nicht erkannt wird
-animation: true               # false schaltet die laufenden Striche ab
+animation: dashes             # dashes, comets, stream, pulses oder off
 ```
 
 - **Linien** zeigen die Ports an beiden Enden und den aktuellen Durchsatz, ↓ zu den Geräten hin. Reicht der Platz für das Diagramm nicht, stehen die Kästen untereinander.
-- **Datenfluss:** Neben den Linien laufen kurze Striche, blau zu den Geräten hin und orange zurück, bei mehr Durchsatz schneller (logarithmisch). Sie folgen den Werten, die jede Minute gelesen werden. Im Karteneditor lassen sie sich abschalten, und sie erscheinen nicht, wenn dein Gerät Bewegung reduzieren soll.
+- **Datenfluss:** Blau läuft zu den Geräten hin, Orange zurück, bei mehr Durchsatz schneller (logarithmisch). Grundlage sind die Werte, die jede Minute gelesen werden. Die Animation wählst du im Karteneditor; soll dein Gerät Bewegung reduzieren, erscheint keine:
+  - **Striche** (Vorgabe): kurze Striche neben den Linien.
+  - **Kometen:** Leuchtpunkte mit Schweif, bei mehr Durchsatz mehr und größere.
+  - **Lichtstrom:** Die Leitung selbst leuchtet und strömt, bei mehr Durchsatz dicker und heller.
+  - **Pulse:** einzelne Stöße, bei mehr Durchsatz dichter; der Kasten am Ziel leuchtet auf.
+  - **Aus:** keine Animation.
 - **Router:** das Standard-Gateway von Home Assistant. Wird er nicht erkannt, etwa in Docker ohne Host-Netzwerk, wählst du ihn im Karteneditor aus.
 - **Access Points und Repeater:** Mit `device_tracker`, die ein Attribut `connected_to` haben, wie bei FRITZ!Box Tools, stehen die Geräte bei ihrem Access Point, und per WLAN verbundene Repeater bekommen eine gestrichelte Linie. Ohne sie zeigt die Karte die Geräte hinter einem Port als eine Gruppe.
 - **MAC-Adressen der Switche selbst:** Cudy-Switche senden auch mit den Adressen direkt nach ihrer eigenen, Hauptadresse + Portnummer. Bei allen hinzugefügten Switchen zählt die Integration sie nicht als Geräte, außer sie haben einen Namen. Das ist eine Beobachtung, von Cudy nicht dokumentiert.
