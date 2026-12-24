@@ -129,11 +129,19 @@ class CudyMesswert(CudyEntity, SensorEntity):
     def __init__(self, entry: CudyConfigEntry, port: int, messung: Messung) -> None:
         super().__init__(entry, entry.runtime_data.messung, f"port_{port}_{messung.key}", port)
         self.entity_description = messung
+        # Home Assistant zeichnet seine eigene Auszeit nicht auf. Zaehler sind deshalb bis zur zweiten
+        # Messung unbekannt; sonst saehe es aus, als waere alles aus dieser Zeit in einer Minute gelaufen.
+        self._start = messung.state_class is SensorStateClass.TOTAL_INCREASING
 
     @property
     def native_value(self) -> float | None:
         """Wert aus der letzten Messung."""
-        return self.entity_description.wert(self.coordinator, self._port - 1)
+        return None if self._start else self.entity_description.wert(self.coordinator, self._port - 1)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._start = False
+        super()._handle_coordinator_update()
 
 
 class CudyPort(CudyEntity, SensorEntity, RestoreEntity):
