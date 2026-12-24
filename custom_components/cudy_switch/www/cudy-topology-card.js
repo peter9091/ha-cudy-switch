@@ -7,14 +7,14 @@ import { ARTEN, artVon, Fluss, leitungsStil, RAND, VORGABE } from './fluss.js';
 const TEXTE = {
   de: {
     netz: 'Netzwerk', titel: 'Titel (optional)', router: 'Router (leer = automatisch erkennen)', gateway: 'Standard-Gateway', switche: n => n === 1 ? '1 Switch' : `${n} Switche`,
-    geraete: n => n === 1 ? '1 Gerät' : `${n} Geräte`, ports: (n, a) => `${n} Ports · ${a} aktiv`, weitere: n => `+${n} weitere`, offline: 'nicht erreichbar',
+    geraete: n => n === 1 ? '1 Gerät' : `${n} Geräte`, ports: (n, a) => `${n} Ports · ${a} aktiv`, weitere: n => `+${n} weitere`, offline: 'nicht erreichbar', unbekannt: 'unbekanntes Gerät',
     kabel: 'Kabel, dicker = mehr Durchsatz', wlan: 'WLAN', fluss: 'Datenfluss, schneller = mehr Durchsatz', animation: 'Animation des Datenflusses',
     arten: { dashes: 'Striche', comets: 'Kometen', stream: 'Lichtstrom', pulses: 'Pulse', off: 'Aus' }, leer: 'Noch kein Cudy-Switch ausgelesen.', fehler: 'Topologie nicht verfügbar',
     ohneRouter: 'Router nicht erkannt. Du kannst ihn im Karteneditor auswählen.',
   },
   en: {
     netz: 'Network', titel: 'Title (optional)', router: 'Router (empty = detect automatically)', gateway: 'Default gateway', switche: n => n === 1 ? '1 switch' : `${n} switches`,
-    geraete: n => n === 1 ? '1 device' : `${n} devices`, ports: (n, a) => `${n} ports · ${a} active`, weitere: n => `+${n} more`, offline: 'not reachable',
+    geraete: n => n === 1 ? '1 device' : `${n} devices`, ports: (n, a) => `${n} ports · ${a} active`, weitere: n => `+${n} more`, offline: 'not reachable', unbekannt: 'unknown device',
     kabel: 'Cable, thicker = more throughput', wlan: 'Wi-Fi', fluss: 'Data flow, faster = more throughput', animation: 'Data flow animation',
     arten: { dashes: 'Dashes', comets: 'Comets', stream: 'Light stream', pulses: 'Pulses', off: 'Off' }, leer: 'No Cudy switch has been read yet.', fehler: 'Topology not available',
     ohneRouter: 'Router not detected. You can select it in the card editor.',
@@ -211,7 +211,10 @@ class CudyTopologyCard extends HTMLElement {
     const geraet = g => `<div class="geraet" title="${sicher(g.name + (g.port ? wert(ports?.[g.port - 1]) : ''))}">`
       + (g.port ? `<b class="nr">${Number(g.port)}</b><i class="led" style="background:${led(ports?.[g.port - 1]?.speed) || 'transparent'}"></i><i class="ader" data-port="${Number(g.port)}"></i>` : g.wireless ? icon('wifi') : '')
       + `<span>${sicher(g.name)}</span></div>`;
-    const alle = k.devices, kurz = k.type !== 'switch' && alle.length > HOECHSTENS ? alle.slice(0, HOECHSTENS - 1) : alle;
+    // Auch Verkehr an Ports zeigen, deren Geraet noch nicht erkannt ist
+    const belegt = new Set([k.port, ...k.devices.map(g => g.port), ...k.children.map(c => c.parent_port)]);
+    const fremd = (ports || []).flatMap((p, n) => p.speed > 0 && !belegt.has(n + 1) ? [{ name: T.unbekannt, port: n + 1 }] : []);
+    const alle = fremd.length ? [...k.devices, ...fremd].sort((a, b) => a.port - b.port) : k.devices, kurz = k.type !== 'switch' && alle.length > HOECHSTENS ? alle.slice(0, HOECHSTENS - 1) : alle;
     let info = T.geraete(alle.length);
     if (k.type === 'router') info = this._daten.router_ip ? `${T.gateway} · ${this._daten.router_ip}` : 'Router';
     if (k.type === 'switch') info = ports ? T.ports(ports.length, ports.filter(p => p.speed > 0).length) : T.offline;

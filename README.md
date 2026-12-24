@@ -118,7 +118,7 @@ For each device the first available name is used:
 
 ## Good to know
 
-- The switch allows only one session. Reading the devices (every 30 minutes by default) ends an open session in its web interface. Link, speed and throughput are read every minute without logging in.
+- The switch allows only one session. Reading the devices (every 30 minutes by default and shortly after a port gets a link) ends an open session in its web interface. Link, speed and throughput are read every minute without logging in.
 - The integration uses unencrypted HTTP, so the password travels unencrypted through your local network. Some switches also offer HTTPS; the integration does not use it yet.
 - Names of switches, routers and repeaters are shown first when several devices are behind one port. "+5" means five more devices.
 - Sensors for single port values (speed, throughput, data volume, errors) exist but are disabled. Enable the ones you need, for example for automations. The statistics card enables the data volume for all ports on request.
@@ -248,7 +248,7 @@ Für jedes Gerät gilt der erste vorhandene Name:
 
 ## Gut zu wissen
 
-- Der Switch erlaubt nur eine Sitzung. Das Auslesen der Geräte (Vorgabe alle 30 Minuten) beendet eine offene Sitzung in seiner Weboberfläche. Link, Speed und Durchsatz werden jede Minute ohne Anmeldung gelesen.
+- Der Switch erlaubt nur eine Sitzung. Das Auslesen der Geräte (Vorgabe alle 30 Minuten, dazu kurz nachdem ein Port Link bekommt) beendet eine offene Sitzung in seiner Weboberfläche. Link, Speed und Durchsatz werden jede Minute ohne Anmeldung gelesen.
 - Die Integration nutzt unverschlüsseltes HTTP. Das Passwort geht also unverschlüsselt durch dein Heimnetz. Manche Switche bieten auch HTTPS an, das nutzt die Integration noch nicht.
 - Hängen mehrere Geräte hinter einem Port, stehen Switche, Router und Repeater vorn. „+5“ heißt: fünf weitere Geräte.
 - Sensoren für einzelne Portwerte (Speed, Durchsatz, Datenmenge, Fehler) sind angelegt, aber ausgeschaltet. Schalte die ein, die du brauchst, zum Beispiel für Automationen. Die Datenmenge schaltet die Statistik-Karte auf Wunsch für alle Ports ein.
