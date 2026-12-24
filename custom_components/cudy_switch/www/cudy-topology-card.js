@@ -1,19 +1,19 @@
 // Karte "Cudy Topologie": Router, Switche und Access Points als Baum mit Durchsatz je Leitung.
 // Der Baum kommt per WebSocket (cudy_switch/topology), die Portwerte aus den Uebersichtssensoren.
-// Einstellungen im Karteneditor: title und router (MAC, falls die Erkennung nicht passt).
-import { led, neben, sicher } from './basis.js';
+// Einstellungen im Karteneditor: title, router (MAC, falls die Erkennung nicht passt) und animation (Vorgabe an).
+import { anmelden, led, neben, sicher } from './basis.js';
 
 const TEXTE = {
   de: {
     netz: 'Netzwerk', titel: 'Titel (optional)', router: 'Router (leer = automatisch erkennen)', gateway: 'Standard-Gateway', switche: n => n === 1 ? '1 Switch' : `${n} Switche`,
     geraete: n => n === 1 ? '1 Gerät' : `${n} Geräte`, ports: (n, a) => `${n} Ports · ${a} aktiv`, weitere: n => `+${n} weitere`, offline: 'nicht erreichbar',
-    kabel: 'Kabel, dicker = mehr Durchsatz', wlan: 'WLAN', leer: 'Noch kein Cudy-Switch ausgelesen.', fehler: 'Topologie nicht verfügbar',
+    kabel: 'Kabel, dicker = mehr Durchsatz', wlan: 'WLAN', fluss: 'Datenfluss, schneller = mehr Durchsatz', animation: 'Datenfluss animieren', leer: 'Noch kein Cudy-Switch ausgelesen.', fehler: 'Topologie nicht verfügbar',
     ohneRouter: 'Router nicht erkannt. Du kannst ihn im Karteneditor auswählen.',
   },
   en: {
     netz: 'Network', titel: 'Title (optional)', router: 'Router (empty = detect automatically)', gateway: 'Default gateway', switche: n => n === 1 ? '1 switch' : `${n} switches`,
     geraete: n => n === 1 ? '1 device' : `${n} devices`, ports: (n, a) => `${n} ports · ${a} active`, weitere: n => `+${n} more`, offline: 'not reachable',
-    kabel: 'Cable, thicker = more throughput', wlan: 'Wi-Fi', leer: 'No Cudy switch has been read yet.', fehler: 'Topology not available',
+    kabel: 'Cable, thicker = more throughput', wlan: 'Wi-Fi', fluss: 'Data flow, faster = more throughput', animation: 'Animate the data flow', leer: 'No Cudy switch has been read yet.', fehler: 'Topology not available',
     ohneRouter: 'Router not detected. You can select it in the card editor.',
   },
 };
@@ -27,9 +27,15 @@ const ICON = { router: icon('router-wireless'), switch: SWITCH, access_point: ic
 const LUECKE = 22, HOEHE = 104, HOEHE_SCHMAL = 42, EINZUG = 22;
 // So viele Geraete zeigt ein Kasten ohne Ports, der Rest steht im Popover
 const HOECHSTENS = 5;
+// Strichdicke einer Leitung: 2 px in Ruhe, 8 px bei 1 Gbit/s, dazwischen logarithmisch
+const staerke = w => Math.min(8, 2 + 2 * Math.log10(1 + (w?.down || 0) + (w?.up || 0)));
+// Datenfluss: Abstand der Striche in px und ihr Tempo in px/s zu einem Durchsatz in Mbit/s.
+// Logarithmisch, sonst waere unter 100 Mbit/s kaum Bewegung zu sehen: 0,01 -> 19, 1 -> 62, 10 -> 105, 1000 -> 195
+const ABSTAND = 36;
+const tempo = rate => 15 + 45 * Math.log10(1 + 10 * rate);
 
 const STIL = `
-  :host { display: block; }
+  :host { display: block; --ab: #257de0; --auf: #f47230; }
   ha-card { padding: 16px 20px; color: var(--primary-text-color); font-size: 13px; line-height: 18px;
     --akzent: 3,169,244; --leitung: color-mix(in srgb, rgb(var(--akzent)) 35%, #9aa8b4); }
   .kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; margin-bottom: 12px; }
@@ -61,6 +67,10 @@ const STIL = `
   .rate { display: flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--divider-color); border-radius: 12px; font-size: 12px; line-height: 17px;
     background: var(--card-background-color, #fff); font-variant-numeric: tabular-nums; }
   .rate i { font-style: normal; color: var(--secondary-text-color); }
+  .rate .ab, .ab { color: var(--ab); }
+  .rate .auf, .auf { color: var(--auf); }
+  .fluss { fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 ${ABSTAND - 8}; }
+  @media (prefers-reduced-motion: reduce) { .fluss, .legende .bewegt { display: none; } }
   .legende { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 18px; font-size: 12px; }
   .legende div { display: flex; align-items: center; gap: 6px; }
   .hinweis { margin-top: 8px; font-size: 12px; }
@@ -208,7 +218,8 @@ class CudyTopologyCard extends HTMLElement {
     this._inhalt.innerHTML = `<div class="kopf">${titel}<span>${T.switche(switche)} · ${T.geraete(geraete)}</span></div>`
       + `<div class="baum"><svg></svg>${this._knoten.map((k, i) => this._kasten(k, i)).join('')}<div class="marken"></div></div>`
       + `<div class="legende"><div><i class="led" style="background:${led(1000)}"></i>≥ 1 Gbit/s</div><div><i class="led" style="background:${led(100)}"></i>10/100 Mbit/s</div>`
-      + `<div>${strich('')}${T.kabel}</div>${this._knoten.some(k => k.wireless) ? `<div>${strich('stroke-dasharray="5 4"')}${T.wlan}</div>` : ''}</div>`
+      + `<div>${strich('')}${T.kabel}</div>${this._knoten.some(k => k.wireless) ? `<div>${strich('stroke-dasharray="5 4"')}${T.wlan}</div>` : ''}`
+      + (this._bewegt() ? `<div class="bewegt"><b class="ab">↓</b><b class="auf">↑</b>${T.fluss}</div>` : '') + '</div>'
       + (baum.type === 'router' ? '' : `<div class="hinweis">${T.ohneRouter}</div>`);
     this._knoten.forEach((k, i) => { k.element = this._inhalt.querySelector(`[data-i="${i}"]`); });
     this._breite = null;
@@ -254,19 +265,50 @@ class CudyTopologyCard extends HTMLElement {
     const leitungen = knoten.slice(1).map(k => this._verbinde(k, schmal));
     baum.querySelector('svg').innerHTML = leitungen.map(l => l.pfad).join('');
     baum.querySelector('.marken').innerHTML = leitungen.map(l => l.marken).join('');
+    if (this._bewegt()) this._fliesse(baum.querySelector('svg'), leitungen);
+  }
+
+  _bewegt() { return this._config.animation !== false; }
+
+  // Laesst kurze Striche neben den Leitungen laufen: links zum Geraet hin (down), rechts zurueck (up)
+  _fliesse(svg, leitungen) {
+    for (const { weg, down, up, dicke } of leitungen) {
+      const pfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pfad.setAttribute('d', weg);
+      const laenge = pfad.getTotalLength(), n = Math.ceil(laenge / 6), seite = dicke / 2 + 3.5;
+      const punkte = Array.from({ length: n + 1 }, (_, j) => pfad.getPointAtLength(laenge * j / n));
+      const spur = versatz => punkte.map((p, j) => {
+        const a = punkte[Math.max(0, j - 1)], b = punkte[Math.min(n, j + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        return `${(p.x - (b.y - a.y) / l * versatz).toFixed(1)} ${(p.y + (b.x - a.x) / l * versatz).toFixed(1)}`;
+      });
+      for (const [art, rate, bahn] of [['ab', down, spur(seite)], ['auf', up, spur(-seite).reverse()]]) {
+        // Unter 0,005 zeigt die Karte 0,00 an, dann fliesst auch nichts
+        if (!(rate >= 0.005)) continue;
+        const fluss = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        fluss.setAttribute('class', `fluss ${art}`);
+        fluss.setAttribute('d', `M${bahn.join('L')}`);
+        svg.append(fluss);
+        // Fester Startpunkt: Beim Neuzeichnen jede Minute laeuft eine unveraenderte Leitung ohne Sprung weiter
+        fluss.animate({ strokeDashoffset: [ABSTAND, 0] }, { duration: ABSTAND / tempo(rate) * 1000, iterations: Infinity }).startTime = 0;
+      }
+    }
   }
 
   _verbinde(k, schmal) {
     const T = texte(this._hass), p = k.parent, w = this._leitung(k);
-    const summe = w ? (w.down || 0) + (w.up || 0) : 0;
-    // 2 px in Ruhe, 8 px bei 1 Gbit/s, dazwischen logarithmisch
-    const dicke = k.wireless ? 2.5 : Math.min(8, 2 + 2 * Math.log10(1 + summe));
+    const dicke = k.wireless ? 2.5 : staerke(w);
     const unten = p.oben + p.h;
-    let d, x, y, ports;
+    let d, x, y, ports, weg, fluss = [w];
     const port = (nr, px, py) => nr ? `<div class="port" style="left:${px}px;top:${py}px">Port ${Number(nr)}</div>` : '';
     if (schmal) {
       const vx = p.links + 10, ky = k.oben + 28;
-      d = `M${vx} ${unten}V${ky - 10}Q${vx} ${ky} ${vx + 10} ${ky}H${k.links}`;
+      const bis = `V${ky - 10}Q${vx} ${ky} ${vx + 10} ${ky}H${k.links}`;
+      d = `M${vx} ${unten}${bis}`;
+      // Den gemeinsamen Strang teilen sich die Geschwister: Jedes zeigt das Stueck ab dem vorigen
+      // Abzweig, mit der Summe aller, deren Daten dort noch durchlaufen
+      const i = p.children.indexOf(k);
+      weg = `M${vx} ${i ? p.children[i - 1].oben + 28 : unten}${bis}`;
+      fluss = p.children.slice(i).map(g => this._leitung(g));
       y = k.oben - HOEHE_SCHMAL / 2;
       const text = [k.parent_port, k.port].filter(Boolean).map(Number);
       ports = text.length ? `<div class="port" style="left:${k.links + 44}px;top:${y}px">${text.length > 1 ? text.join(' → ') : `Port ${text[0]}`}</div>` : '';
@@ -278,9 +320,12 @@ class CudyTopologyCard extends HTMLElement {
       y = k.oben - 34;
       ports = port(k.parent_port, ax, unten) + port(k.port, k.mitte, k.oben);
     }
-    const rate = w ? `<i class="led" style="background:${led(w.speed) || 'transparent'}"></i><i>↓</i>${this._zahl(w.down)}<i>↑</i>${this._zahl(w.up)}<i>Mbit/s</i>` : k.wireless ? T.wlan : '';
+    const summiert = art => w ? fluss.reduce((s, l) => s + (l?.[art] || 0), 0) : 0;
+    const farbe = art => this._bewegt() ? ` class="${art}"` : '';
+    const rate = w ? `<i class="led" style="background:${led(w.speed) || 'transparent'}"></i><i${farbe('ab')}>↓</i>${this._zahl(w.down)}<i${farbe('auf')}>↑</i>${this._zahl(w.up)}<i>Mbit/s</i>` : k.wireless ? T.wlan : '';
     return {
       pfad: `<path d="${d}" fill="none" style="stroke:var(--leitung)" stroke-linecap="round" stroke-width="${dicke.toFixed(1)}"${k.wireless ? ' stroke-dasharray="7 7"' : ''}/>`,
+      weg: weg || d, down: summiert('down'), up: summiert('up'), dicke: Math.max(...fluss.map(staerke)),
       marken: ports + (rate ? `<div class="rate" style="left:${x}px;top:${y}px">${rate}</div>` : ''),
     };
   }
@@ -303,6 +348,7 @@ class CudyTopologyCard extends HTMLElement {
   static getConfigElement() { return document.createElement('cudy-topology-card-editor'); }
 }
 
+const VORGABEN = { animation: true };
 // Eigenes Element, weil die Auswahl des Routers erst per WebSocket kommt
 class CudyTopologyCardEditor extends HTMLElement {
   setConfig(config) { this._config = config; this._zeichne(); }
@@ -323,10 +369,10 @@ class CudyTopologyCardEditor extends HTMLElement {
     const T = texte(this._hass);
     if (!this._form) {
       this._form = document.createElement('ha-form');
-      this._form.computeLabel = feld => ({ title: T.titel, router: T.router })[feld.name];
+      this._form.computeLabel = feld => ({ title: T.titel, router: T.router, animation: T.animation })[feld.name];
       this._form.addEventListener('value-changed', e => {
         e.stopPropagation();
-        const config = Object.fromEntries(Object.entries(e.detail.value).filter(([, v]) => v !== '' && v != null));
+        const config = Object.fromEntries(Object.entries(e.detail.value).filter(([k, v]) => v !== '' && v != null && v !== VORGABEN[k]));
         this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
       });
       this.append(this._form);
@@ -336,16 +382,14 @@ class CudyTopologyCardEditor extends HTMLElement {
       this._form.schema = [
         { name: 'title', selector: { text: {} } },
         { name: 'router', selector: { select: { mode: 'dropdown', custom_value: true, options: this._auswahl || [] } } },
+        { name: 'animation', selector: { boolean: {} } },
       ];
     }
     this._form.hass = this._hass;
-    this._form.data = this._config;
+    this._form.data = { ...VORGABEN, ...this._config };
   }
 }
 
-if (!customElements.get('cudy-topology-card')) {
-  customElements.define('cudy-topology-card', CudyTopologyCard);
-  customElements.define('cudy-topology-card-editor', CudyTopologyCardEditor);
-}
+anmelden({ 'cudy-topology-card': CudyTopologyCard, 'cudy-topology-card-editor': CudyTopologyCardEditor });
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'cudy-topology-card', name: 'Cudy Topology', preview: true, description: 'Netzwerk-Übersicht mit Router und Switchen · network overview with router and switches' });

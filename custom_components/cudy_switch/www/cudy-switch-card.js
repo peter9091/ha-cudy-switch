@@ -1,7 +1,7 @@
 // Karte der Integration "Cudy Switch": Front, Geraete und Durchsatz eines Switches.
 // Einstellungen im Karteneditor: device_id (Switch), title, heatmap (Vorgabe an)
 // sowie heatmap_color und frame_color als [rot, gruen, blau], je 0 bis 255.
-import { NUR_MAC, led, neben, sicher } from './basis.js';
+import { anmelden, led, neben, NUR_MAC, sicher } from './basis.js';
 
 const TEXTE = {
   de: {
@@ -328,9 +328,6 @@ class CudySwitchCardEditor extends HTMLElement {
   }
 }
 
-if (!customElements.get('cudy-switch-card')) {
-  customElements.define('cudy-switch-card', CudySwitchCard);
-  customElements.define('cudy-switch-card-editor', CudySwitchCardEditor);
-}
+anmelden({ 'cudy-switch-card': CudySwitchCard, 'cudy-switch-card-editor': CudySwitchCardEditor });
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'cudy-switch-card', name: 'Cudy Switch', preview: true, description: 'Ports, Geräte und Durchsatz · ports, devices and throughput' });

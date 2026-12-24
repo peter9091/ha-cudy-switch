@@ -3,7 +3,7 @@
 // Assistant, der Durchsatz je Minute aus dem Verlauf. Die Sensoren sind ab Werk aus; die Karte schaltet
 // sie auf Knopfdruck ein.
 // Einstellung im Karteneditor: title.
-import { led, sicher } from './basis.js';
+import { anmelden, led, sicher } from './basis.js';
 
 const TEXTE = {
   de: {
@@ -454,6 +454,6 @@ class CudyStatisticsCard extends HTMLElement {
   }
 }
 
-if (!customElements.get('cudy-statistics-card')) customElements.define('cudy-statistics-card', CudyStatisticsCard);
+anmelden({ 'cudy-statistics-card': CudyStatisticsCard });
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'cudy-statistics-card', name: 'Cudy Statistics', preview: true, description: 'Verlauf von Durchsatz und Datenmenge je Port · throughput and data volume history per port' });
