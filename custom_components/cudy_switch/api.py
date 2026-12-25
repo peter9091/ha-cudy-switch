@@ -157,7 +157,8 @@ class CudyClient:
 
     def _tabelle(self) -> dict[int, list[str]]:
         ports: dict[int, list[str]] = {}
-        anzahl = 0
+        # Der Switch liefert Teile manchmal doppelt; jeder Eintrag (VLAN, MAC) zaehlt nur einmal
+        gelesen: set[tuple[str, str]] = set()
         pfad = "/freshdynamicmac.cgi?firstreq=1&times=4"
         for _ in range(100):
             teile = [t.strip() for t in self._abruf(pfad).split(";")]
@@ -166,19 +167,20 @@ class CudyClient:
                 raise CudyFehler("Sitzung wurde beendet")
             # 4 und 6: weitere Eintraege folgen, 5 und 7: Ende, sonst: noch nicht so weit
             if teile[0] in "4567":
-                eintraege = teile[2 : 2 + int(teile[1] or 0)]
-                for eintrag in eintraege:
-                    _, mac, bits, _ = eintrag.split(",")
-                    anzahl += 1
+                vorher = len(gelesen)
+                for eintrag in teile[2 : 2 + int(teile[1] or 0)]:
+                    vlan, mac, bits, _ = eintrag.split(",")
+                    mac = mac.lower()
+                    gelesen.add((vlan, mac))
                     if int(mac[:2], 16) & 1:
                         continue  # Multicast-Gruppe, kein Geraet
                     maske = int(bits, 16)
                     for port in range(1, maske.bit_length()):
-                        if maske >> port & 1:
-                            ports.setdefault(port, []).append(mac.lower())
+                        if maske >> port & 1 and mac not in ports.setdefault(port, []):
+                            ports[port].append(mac)
                 if teile[0] in "57":
                     return ports
-                if eintraege and anzahl % 64 == 0:
+                if len(gelesen) > vorher and len(gelesen) % 64 == 0:
                     pfad = "/freshdynamicmac.cgi?firstreq=0&times=4"
             time.sleep(0.15)
         raise CudyFehler("MAC-Tabelle unvollstaendig")
